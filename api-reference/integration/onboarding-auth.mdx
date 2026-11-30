@@ -68,11 +68,13 @@ Authorization: Bearer <jwt>
 
 ## 4. Authenticate a Private WebSocket Connection
 
-Connect to the private WebSocket endpoint:
+Connect to the private WebSocket endpoint for your API version and environment:
 
-```text
-wss://api.ekiden.fi/ws/private
-```
+| API Version | Environment | Private WebSocket |
+| --- | --- | --- |
+| V1 (Single-Collateral) | Mainnet | `wss://api.ekiden.fi/ws/private` |
+| V1 (Single-Collateral) | Testnet | `wss://api.testnet.ekiden.fi/ws/private` |
+| V2 (Multi-Collateral) | Mainnet | `wss://api.dev.ekiden.fi/ws/private` |
 
 Authenticate immediately after connecting.
 
@@ -129,13 +131,22 @@ are available on `/ws/public` without authentication.
 - Requests with expired timestamps or reused nonces may be rejected.
 
 ---
-
 ## Example (curl)
+
+Select the base URL for your API version and environment:
+
+| API Version | Environment | Base URL |
+| --- | --- | --- |
+| V1 (Single-Collateral) | Mainnet | `https://api.ekiden.fi` |
+| V1 (Single-Collateral) | Testnet | `https://api.testnet.ekiden.fi` |
+| V2 (Multi-Collateral) | Mainnet | `https://api.dev.ekiden.fi` |
+
+Set `BASE_URL` to the appropriate URL before running the requests.
 
 Request a JWT:
 
 ```bash
-curl -X POST "https://api.ekiden.fi/api/v1/authorize" \
+curl -X POST "${BASE_URL}/api/v1/authorize" \
   -H "Content-Type: application/json" \
   -d '{
     "public_key": "<public_key>",
@@ -150,7 +161,7 @@ Call a private endpoint:
 ```bash
 curl \
   -H "Authorization: Bearer <jwt>" \
-  "https://api.ekiden.fi/api/v1/user/sub-accounts"
+  "${BASE_URL}/api/v1/user/sub-accounts"
 ```
 
 ---

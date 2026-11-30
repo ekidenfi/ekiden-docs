@@ -9,8 +9,7 @@ info:
 
     | Environment | Host |
     | --- | --- |
-    | Production | `wss://api.ekiden.fi` |
-    | Staging | `wss://api.canton.ekiden.fi` |
+    | Production | `wss://api.dev.ekiden.fi` |
 
     | Channel | Path | Auth |
     | --- | --- | --- |
@@ -145,13 +144,9 @@ info:
     Order book events may also include a `type` field (snapshot vs delta). See **components → messages → Event** for payload schemas.
 servers:
   production:
-    host: api.ekiden.fi
+    host: api.dev.ekiden.fi
     protocol: wss
     description: Production WebSocket endpoint
-  staging:
-    host: api.canton.ekiden.fi
-    protocol: wss
-    description: Staging WebSocket endpoint for testing
 components:
   messages:
     AuthRequest:

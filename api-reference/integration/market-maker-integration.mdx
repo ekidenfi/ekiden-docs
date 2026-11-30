@@ -19,11 +19,11 @@ Ekiden provides REST and WebSocket APIs for low-latency market making and automa
 
 ## Environments
 
-| Environment | REST | WebSocket |
-| --- | --- | --- |
-| Mainnet | `https://api.ekiden.fi/api/v1` | `wss://api.ekiden.fi/ws/public`<br />`wss://api.ekiden.fi/ws/private` |
-| Testnet Beta | `https://api.cnt.ekiden.fi/api/v1` | `wss://api.cnt.ekiden.fi/ws/public`<br />`wss://api.cnt.ekiden.fi/ws/private` |
-| Staging | `https://api.testnet.ekiden.fi/api/v1` | `wss://api.testnet.ekiden.fi/ws/public`<br />`wss://api.testnet.ekiden.fi/ws/private` |
+| API Version | Environment | REST | WebSocket |
+| --- | --- | --- | --- |
+| V1 (Single-Collateral) | Mainnet | `https://api.ekiden.fi/api/v1` | `wss://api.ekiden.fi/ws/public`<br />`wss://api.ekiden.fi/ws/private` |
+| V1 (Single-Collateral) | Testnet | `https://api.testnet.ekiden.fi/api/v1` | `wss://api.testnet.ekiden.fi/ws/public`<br />`wss://api.testnet.ekiden.fi/ws/private` |
+| V2 (Multi-Collateral) | Mainnet | `https://api.dev.ekiden.fi/api/v1` | `wss://api.dev.ekiden.fi/ws/public`<br />`wss://api.dev.ekiden.fi/ws/private` |
 
 Public market data is available without authentication.
 
@@ -108,10 +108,12 @@ REST endpoints are grouped by resource.
 
 Example:
 
+Set `BASE_URL` to the appropriate URL from the Environments table above, without the `/api/v1` suffix.
+
 ```bash
 curl \
   -H "Authorization: Bearer <jwt>" \
-  "https://api.ekiden.fi/api/v1/position/list?sub_account_address=<SUB_ACCOUNT_ADDRESS>"
+  "${BASE_URL}/api/v1/position/list?sub_account_address=<SUB_ACCOUNT_ADDRESS>"
 ```
 
 Refer to the API Reference for complete endpoint documentation.
