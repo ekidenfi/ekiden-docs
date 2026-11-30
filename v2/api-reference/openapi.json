@@ -173,6 +173,7 @@
         "tags": [
           "Account"
         ],
+        "summary": "Fund Account",
         "operationId": "fund",
         "requestBody": {
           "content": {
@@ -422,6 +423,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Check Root Whitelist",
         "operationId": "check_root_whitelist",
         "parameters": [
           {
@@ -469,6 +471,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Add Root Whitelist Entry",
         "operationId": "add_root_whitelist_entry",
         "parameters": [
           {
@@ -509,6 +512,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Remove Root Whitelist Entry",
         "operationId": "remove_root_whitelist_entry",
         "parameters": [
           {
@@ -551,6 +555,7 @@
         "tags": [
           "Collateral"
         ],
+        "summary": "List Collateral Assets",
         "operationId": "get_collateral_assets",
         "responses": {
           "200": {
@@ -612,6 +617,7 @@
         "tags": [
           "Collateral"
         ],
+        "summary": "Create Collateral Vaults",
         "operationId": "ensure_collateral_vaults",
         "parameters": [
           {
@@ -644,8 +650,9 @@
     "/api/v1/competitions": {
       "get": {
         "tags": [
-          "competitions"
+          "Competitions"
         ],
+        "summary": "List Competitions",
         "operationId": "get_public_competitions",
         "parameters": [
           {
@@ -681,8 +688,9 @@
     "/api/v1/competitions/{competition_slug}": {
       "get": {
         "tags": [
-          "competitions"
+          "Competitions"
         ],
+        "summary": "Get Competition",
         "operationId": "get_public_competition",
         "parameters": [
           {
@@ -715,8 +723,9 @@
     "/api/v1/competitions/{competition_slug}/leaderboard": {
       "get": {
         "tags": [
-          "competitions"
+          "Competitions"
         ],
+        "summary": "Get Competition Leaderboard",
         "operationId": "get_public_competition_leaderboard",
         "parameters": [
           {
@@ -918,7 +927,7 @@
         "tags": [
           "System"
         ],
-        "summary": "Get system configuration and discovery info",
+        "summary": "Get System Info",
         "operationId": "get_system_info",
         "responses": {
           "200": {
@@ -2220,7 +2229,7 @@
         "parameters": [
           {
             "name": "sub_account_address",
-            "in": "query",
+            "in": "path",
             "description": "Trading vault address (subaccount) to query against.",
             "required": true,
             "schema": {
@@ -2229,42 +2238,73 @@
           },
           {
             "name": "symbol",
-            "in": "query",
-            "required": false,
+            "in": "path",
+            "required": true,
             "schema": {
-              "$ref": "#/components/schemas/Symbol"
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/Symbol"
+                }
+              ]
             }
           },
           {
             "name": "order_id",
-            "in": "query",
-            "required": false,
+            "in": "path",
+            "required": true,
             "schema": {
-              "$ref": "#/components/schemas/OrderId"
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/OrderId"
+                }
+              ]
             }
           },
           {
             "name": "order_link_id",
-            "in": "query",
-            "required": false,
+            "in": "path",
+            "required": true,
             "schema": {
-              "$ref": "#/components/schemas/OrderLinkId"
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/OrderLinkId"
+                }
+              ]
             }
           },
           {
             "name": "order_filter",
-            "in": "query",
-            "required": false,
+            "in": "path",
+            "required": true,
             "schema": {
-              "$ref": "#/components/schemas/OrderFilter"
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/OrderFilter"
+                }
+              ]
             }
           },
           {
             "name": "order_status",
-            "in": "query",
-            "required": false,
+            "in": "path",
+            "required": true,
             "schema": {
-              "type": "array",
+              "type": [
+                "array",
+                "null"
+              ],
               "items": {
                 "$ref": "#/components/schemas/OrderStatus"
               }
@@ -2272,38 +2312,50 @@
           },
           {
             "name": "start_time",
-            "in": "query",
-            "required": false,
+            "in": "path",
+            "required": true,
             "schema": {
-              "type": "string",
+              "type": [
+                "string",
+                "null"
+              ],
               "format": "date-time"
             }
           },
           {
             "name": "end_time",
-            "in": "query",
-            "required": false,
+            "in": "path",
+            "required": true,
             "schema": {
-              "type": "string",
+              "type": [
+                "string",
+                "null"
+              ],
               "format": "date-time"
             }
           },
           {
             "name": "limit",
-            "in": "query",
-            "required": false,
+            "in": "path",
+            "required": true,
             "schema": {
-              "type": "integer",
+              "type": [
+                "integer",
+                "null"
+              ],
               "format": "int32",
               "minimum": 0
             }
           },
           {
             "name": "cursor",
-            "in": "query",
-            "required": false,
+            "in": "path",
+            "required": true,
             "schema": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ]
             }
           }
         ],
@@ -2795,6 +2847,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Record Referral Click",
         "operationId": "record_referral_click",
         "requestBody": {
           "content": {
@@ -2821,6 +2874,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Get Access Status",
         "operationId": "get_user_access",
         "responses": {
           "200": {
@@ -2846,6 +2900,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Activate Access",
         "operationId": "activate_user_access",
         "requestBody": {
           "content": {
@@ -2896,6 +2951,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Get Affiliate",
         "operationId": "get_user_affiliate",
         "responses": {
           "200": {
@@ -2922,8 +2978,9 @@
     "/api/v1/user/api-keys": {
       "get": {
         "tags": [
-          "user"
+          "User"
         ],
+        "summary": "List API Keys",
         "operationId": "list_api_keys",
         "responses": {
           "200": {
@@ -2951,8 +3008,9 @@
       },
       "post": {
         "tags": [
-          "user"
+          "User"
         ],
+        "summary": "Create API Key",
         "operationId": "create_api_key",
         "requestBody": {
           "content": {
@@ -2995,8 +3053,9 @@
     "/api/v1/user/api-keys/{id}": {
       "delete": {
         "tags": [
-          "user"
+          "User"
         ],
+        "summary": "Revoke API Key",
         "operationId": "revoke_api_key",
         "parameters": [
           {
@@ -3036,8 +3095,9 @@
     "/api/v1/user/competitions": {
       "get": {
         "tags": [
-          "user"
+          "User"
         ],
+        "summary": "List My Competitions",
         "operationId": "get_competitions",
         "parameters": [
           {
@@ -3078,8 +3138,9 @@
     "/api/v1/user/competitions/{competition_id}/leaderboard": {
       "get": {
         "tags": [
-          "user"
+          "User"
         ],
+        "summary": "Get My Competition Leaderboard",
         "operationId": "get_competition_leaderboard",
         "parameters": [
           {
@@ -3160,8 +3221,9 @@
     "/api/v1/user/competitions/{competition_id}/placement": {
       "get": {
         "tags": [
-          "user"
+          "User"
         ],
+        "summary": "Get My Competition Placement",
         "operationId": "get_competition_placement",
         "parameters": [
           {
@@ -3218,6 +3280,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Get Invite Codes",
         "operationId": "get_user_invite_codes",
         "responses": {
           "200": {
@@ -3241,6 +3304,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Create Invite Codes",
         "operationId": "post_user_invite_codes",
         "responses": {
           "200": {
@@ -3431,6 +3495,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Get Quests",
         "operationId": "get_user_quests",
         "responses": {
           "200": {
@@ -3456,6 +3521,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Claim Quest",
         "operationId": "claim_user_quest",
         "parameters": [
           {
@@ -3498,6 +3564,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Get Referral Summary",
         "operationId": "get_referral_summary",
         "responses": {
           "200": {
@@ -3521,6 +3588,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Bind Referral Code",
         "operationId": "bind_referral",
         "requestBody": {
           "content": {
@@ -3556,6 +3624,7 @@
         "tags": [
           "User"
         ],
+        "summary": "List Referral Codes",
         "operationId": "list_referral_codes",
         "responses": {
           "200": {
@@ -3585,6 +3654,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Create Referral Code",
         "operationId": "create_referral_code",
         "requestBody": {
           "content": {
@@ -3629,6 +3699,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Delete Referral Code",
         "operationId": "delete_referral_code",
         "parameters": [
           {
@@ -3670,6 +3741,7 @@
         "tags": [
           "User"
         ],
+        "summary": "Get Rewards Summary",
         "operationId": "get_rewards_summary",
         "parameters": [
           {
@@ -3750,7 +3822,7 @@
         "tags": [
           "User"
         ],
-        "summary": "`POST /user/season-claim/redeem` — verifies a season-claim voucher issued\nby the testnet side and redeems it (merging the testnet root's XP into\nthe caller's mainnet account), or dry-runs the entitlement when\n`preview` is set. Root-only, same as the issue side.",
+        "summary": "Redeem Season Claim",
         "operationId": "redeem_season_claim",
         "requestBody": {
           "content": {
@@ -3786,7 +3858,7 @@
         "tags": [
           "User"
         ],
-        "summary": "`POST /user/season-claim/voucher` — issues a short-lived, server-signed\nvoucher attesting the caller's testnet root address. Root-only: a signed\nbearer proof of the wallet's identity is only meaningful for the wallet\nthat owns it.",
+        "summary": "Issue Season Claim Voucher",
         "operationId": "issue_season_claim_voucher",
         "responses": {
           "200": {
