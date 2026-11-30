@@ -10,9 +10,7 @@ This document outlines Ekiden's API design conventions and standards. These ensu
 
 Ekiden provides separate base URLs for each environment:
 
-- **Mainnet**: [https://api.ekiden.fi/api/v1](https://api.ekiden.fi/api/v1)
-- **Testnet Beta**: [https://api.cnt.ekiden.fi/api/v1](https://api.cnt.ekiden.fi/api/v1)
-- **Staging**: [https://api.testnet.ekiden.fi/api/v1](https://api.testnet.ekiden.fi/api/v1)
+- **Mainnet**: [https://api.dev.ekiden.fi/api/v1](https://api.dev.ekiden.fi/api/v1)
 
 > All API calls must use **HTTPS**.
 
@@ -47,14 +45,8 @@ Backward-incompatible changes will trigger a new version (e.g., `/v2/`).
 Endpoints:
 
 - Mainnet:
-  - Public data: `wss://api.ekiden.fi/ws/public`
-  - Private data: `wss://api.ekiden.fi/ws/private`
-- Testnet Beta:
-  - Public data: `wss://api.cnt.ekiden.fi/ws/public`
-  - Private data: `wss://api.cnt.ekiden.fi/ws/private`
-- Staging:
-  - Public data: `wss://api.testnet.ekiden.fi/ws/public`
-  - Private data: `wss://api.testnet.ekiden.fi/ws/private`
+  - Public data: `wss://api.dev.ekiden.fi/ws/public`
+  - Private data: `wss://api.dev.ekiden.fi/ws/private`
 
 Messages use an `op` field with snake\_case values. Optional `req_id` lets you correlate requests/responses.
 

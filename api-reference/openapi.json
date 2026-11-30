@@ -11,15 +11,11 @@
   "servers": [
     {
       "url": "https://api.ekiden.fi/",
-      "description": "Production"
+      "description": "Production (Canton Mainnet)"
     },
     {
-      "url": "https://api.cnt.ekiden.fi/",
-      "description": "Testnet"
-    },
-    {
-      "url": "https://api.canton.ekiden.fi/",
-      "description": "Staging"
+      "url": "https://api.testnet.ekiden.fi/",
+      "description": "Staging (Canton Testnet)"
     }
   ],
   "paths": {

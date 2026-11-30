@@ -91,11 +91,13 @@ Supported query parameters:
 
 ## WebSocket Topics
 
-Live updates are available on the public WebSocket endpoint:
+Live updates are available on the public WebSocket endpoint for your API version and environment:
 
-```text
-wss://api.ekiden.fi/ws/public
-```
+| API Version | Environment | Public WebSocket |
+| --- | --- | --- |
+| V1 (Single-Collateral) | Mainnet | `wss://api.ekiden.fi/ws/public` |
+| V1 (Single-Collateral) | Testnet | `wss://api.testnet.ekiden.fi/ws/public` |
+| V2 (Multi-Collateral) | Mainnet | `wss://api.dev.ekiden.fi/ws/public` |
 
 Available topics:
 

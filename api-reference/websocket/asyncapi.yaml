@@ -10,7 +10,7 @@ info:
     | Environment | Host |
     | --- | --- |
     | Production | `wss://api.ekiden.fi` |
-    | Staging | `wss://api.canton.ekiden.fi` |
+    | Staging | `wss://api.testnet.ekiden.fi` |
 
     | Channel | Path | Auth |
     | --- | --- | --- |
@@ -149,7 +149,7 @@ servers:
     protocol: wss
     description: Production WebSocket endpoint
   staging:
-    host: api.canton.ekiden.fi
+    host: api.testnet.ekiden.fi
     protocol: wss
     description: Staging WebSocket endpoint for testing
 components:
