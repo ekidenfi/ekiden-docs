@@ -390,90 +390,6 @@
         }
       }
     },
-    "/api/v1/authorize/whitelist/{root_address}": {
-      "put": {
-        "tags": [
-          "User"
-        ],
-        "summary": "Add Root Whitelist Entry",
-        "operationId": "add_root_whitelist_entry",
-        "parameters": [
-          {
-            "name": "root_address",
-            "in": "path",
-            "description": "Canonical or short Aptos root address",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Root address added to whitelist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RootWhitelistResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        },
-        "security": [
-          {
-            "root_whitelist_basic_auth": []
-          }
-        ]
-      },
-      "delete": {
-        "tags": [
-          "User"
-        ],
-        "summary": "Remove Root Whitelist Entry",
-        "operationId": "remove_root_whitelist_entry",
-        "parameters": [
-          {
-            "name": "root_address",
-            "in": "path",
-            "description": "Canonical or short Aptos root address",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Root address removed from whitelist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RootWhitelistResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        },
-        "security": [
-          {
-            "root_whitelist_basic_auth": []
-          }
-        ]
-      }
-    },
     "/api/v1/competitions": {
       "get": {
         "tags": [
@@ -8676,10 +8592,6 @@
       "bearer_auth": {
         "type": "http",
         "scheme": "bearer"
-      },
-      "root_whitelist_basic_auth": {
-        "type": "http",
-        "scheme": "basic"
       }
     }
   }
