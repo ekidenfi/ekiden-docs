@@ -38,18 +38,21 @@ Ekiden supports two authentication methods:
 - JWT Bearer authentication
 - API Key authentication
 
+Use an API key for a trading system. You need a JWT only to create the key; the app can also create it for you. [API Authentication](/api-reference/integration/onboarding-auth) has every step, a test signature to check your signer, and a script.
+
 ## Obtain a JWT
+
+Sign `EKIDEN-CANTON-AUTHORIZE|{party_id}|{timestamp_ms}|{nonce}` with the Ed25519 key that controls your Canton party, and send:
 
 ```http
 POST /api/v1/authorize
 ```
 
-Example request:
-
 ```json
 {
-  "public_key": "<Canton Party ID>",
-  "signature": "",
+  "party_id": "<hint>::<fingerprint>",
+  "public_key": "<Ed25519 public key, hex or base64>",
+  "signature": "<Ed25519 signature, hex or base64>",
   "timestamp_ms": 1731541800000,
   "nonce": "random-unique-string"
 }
@@ -64,32 +67,41 @@ Successful response:
 }
 ```
 
-The returned JWT is used to authenticate private REST requests and private WebSocket connections.
-
-## REST Authentication
-
-Authenticated REST requests use the standard Bearer header:
+The token is valid for 7 days. Send it as a Bearer header:
 
 ```http
 Authorization: Bearer <jwt>
 ```
 
-## API Key Authentication
+## Create an API key
 
-REST API Key authentication uses the following headers:
-
-- `X-API-KEY`
-- `X-SIGNATURE`
-- `X-TIMESTAMP-MS`
-- `X-NONCE`
-
-The signature must be an Ed25519 signature of:
-
-```text
-EKIDEN_API|{method}|{uri}|{timestamp_ms}|{nonce}
+```http
+POST /api/v1/user/api-keys
+Authorization: Bearer <jwt>
 ```
 
-Refer to the Authentication guide for complete details.
+```json
+{
+  "name": "mm-bot-1",
+  "public_key": "0x<Ed25519 public key>",
+  "scopes": ["read", "trade"]
+}
+```
+
+## API Key Authentication
+
+Each REST request carries four headers: `X-API-KEY`, `X-SIGNATURE`, `X-TIMESTAMP-MS` and `X-NONCE`.
+
+The signature is an Ed25519 signature, in hex, of:
+
+```text
+EKIDEN_API|{method}|{path_and_query}|{timestamp_ms}|{nonce}
+```
+
+- Sign the path **without** `/api/v1`: for `POST /api/v1/order/place`, sign `/order/place`.
+- Include the query string exactly as you send it.
+- The timestamp must be within 30 seconds of server time.
+- Use each nonce once.
 
 ---
 
@@ -150,6 +162,7 @@ Server → Client
   "op": "auth",
   "success": true,
   "user_id": "<user_id>",
+  "message": null,
   "req_id": "auth-1"
 }
 ```
@@ -204,6 +217,8 @@ Common public topics include:
 - `kline.<interval>.<symbol>`
 - `insurance_pool.<symbol>`
 - `adl_alert.<symbol>`
+
+Write `<symbol>` in capitals (`BTC-USDCX`), and use a `<depth>` of `10`, `50` or `200`. See [Topics](/topics) for the rules and for how to follow the order book.
 
 ---
 
