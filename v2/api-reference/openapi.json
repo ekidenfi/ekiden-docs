@@ -8701,10 +8701,10 @@
             "description": "Last traded price"
           },
           "next_funding_time": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Next funding time (ms)",
-            "example": "1672531200000"
+            "type": "integer",
+            "format": "int64",
+            "description": "Next funding time, Unix milliseconds.",
+            "example": 1672531200000
           },
           "open_interest_value": {
             "type": "string",
@@ -8973,10 +8973,10 @@
             "description": "Mark price"
           },
           "next_funding_time": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Next funding time (ms)",
-            "example": "1672531200000"
+            "type": "integer",
+            "format": "int64",
+            "description": "Next funding time, Unix milliseconds.",
+            "example": 1672531200000
           },
           "next_open_ms": {
             "type": [
