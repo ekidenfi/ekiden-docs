@@ -19,7 +19,7 @@ Limits are counted per **group of endpoints**, not across the whole API. Reading
 | Public market data | Each `/market/*` endpoint, counted separately | — | 60 per minute |
 
 - **All API keys of one user share the per-user limit**, unless a key has its own limit.
-- **The per-user and per-IP limits both apply.** The request is refused if either one is used up.
+- **The per-user and per-IP limits both apply.** The request is refused if either one is used up. If a key has its own limit for a group, that limit replaces both.
 - **A batch costs one unit per order.** On the default limit, keep batches to 10 orders or fewer: a batch that costs more than your whole limit is refused.
 - **The allowance refills evenly.** You can usually use it all at once. After that, a limit of 10 per second gives you one request back every 100 ms, and 60 per minute gives you one every second.
 
@@ -46,7 +46,7 @@ x-ekiden-limit-reset-ms: 960
 | Header | Meaning |
 | --- | --- |
 | `Retry-After` | Seconds to wait, at least 1. By then your allowance is about full again. |
-| `x-ekiden-limit` | The limit that applied: the per-user or the per-IP one, whichever was closer to used up. |
+| `x-ekiden-limit` | The limit that applied. If there were two, the one closer to used up. |
 | `x-ekiden-limit-remaining` | What is left of it. |
 | `x-ekiden-limit-reset-ms` | Milliseconds until it is full again. |
 
