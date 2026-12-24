@@ -1304,6 +1304,7 @@ components:
           description: Symbol name
           type: string
         seq:
+          description: Sequence number of this book update. Use `u` to order events.
           format: uint64
           minimum: 0
           type: integer
@@ -1312,7 +1313,9 @@ components:
           format: int64
           type: integer
         u:
-          description: Update ID, is always in sequence
+          description: >-
+            Update number of this topic. Ignore a delta whose number is lower than the last one you
+            applied. Gaps are normal: no event is sent when nothing changed at this depth.
           format: uint64
           minimum: 0
           type: integer

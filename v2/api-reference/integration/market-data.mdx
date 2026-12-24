@@ -7,11 +7,13 @@ title: "Market Data"
 - REST: See the API Reference for `/api/v1/market/*` endpoints, including market data, order books, tickers, klines, funding, open interest, and risk limits.
 - WebSocket (real-time):
   - Public: `wss://api.dev.ekiden.fi/ws/public`
-  - Private: `wss://api.dev.ekiden.fi/ws/private` (requires JWT authentication)
+  - Private: `wss://api.dev.ekiden.fi/ws/private` (requires a JWT or an API key)
 
 ## Common Subscriptions
 
-- `orderbook.<depth>.<symbol>` (e.g. `orderbook.1.BTC-USDCx`) — order book snapshots and deltas
+Write `<symbol>` in capitals (`BTC-USDCX`), even though REST uses `BTC-USDCx`. See [Topics](/topics) for the rules and for how to [follow the order book](/topics#follow-the-order-book).
+
+- `orderbook.<depth>.<symbol>` (e.g. `orderbook.10.BTC-USDCX`) — order book snapshots and deltas. Depth is `10`, `50` or `200`
 - `trade.<symbol>` — public trade feed
 - `ticker.<symbol>` — 24-hour ticker updates
 - `kline.<interval>.<symbol>` — candlestick updates

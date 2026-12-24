@@ -1,13 +1,36 @@
 ---
 title: "Topics"
-description: "Available WebSocket topics."
+description: "WebSocket topics, how to write them, and how to follow the order book."
 ---
 
-Clients receive real-time updates by subscribing to one or more topics.
+Subscribe by sending topic strings in the `args` field of a **Subscribe** message. Remove them with **Unsubscribe**. One connection can hold many topics; see [Rate Limits](/api-reference/rate-limits#websocket-limits) for how many.
 
-Topics are passed as strings in the `args` field of the **Subscribe** message and removed using the **Unsubscribe** message.
+---
 
-A single WebSocket connection can maintain multiple active topic subscriptions simultaneously.
+## Write the symbol in capitals
+
+Topic symbols must be in capital letters. REST uses the market's own spelling.
+
+| Where | Spelling |
+| --- | --- |
+| REST `symbol` parameter | `BTC-USDCx` |
+| Topic you subscribe to | `ticker.BTC-USDCX` |
+| `topic` in an event | `ticker.BTC-USDCX` |
+| Symbol inside the event `data` | `BTC-USDCx` |
+
+To build a topic, take the symbol from `GET /api/v1/market/instruments-info` and convert it to capitals.
+
+One wrong topic makes the server refuse the whole message, so none of its topics are subscribed. The error has no `req_id`:
+
+```json
+{
+  "op": "error",
+  "message": "INVALID_REQUEST: INVALID_TOPIC_SYMBOL_CASE: topic symbols must be ASCII uppercase, got 'BTC-USDCx'",
+  "req_id": null
+}
+```
+
+The server does not check that the market exists. If you misspell a symbol in capitals, you get `subscribed` and then no events.
 
 ---
 
@@ -15,15 +38,18 @@ A single WebSocket connection can maintain multiple active topic subscriptions s
 
 Public topics provide real-time market data and do not require authentication.
 
-| Topic Pattern | Example | Description |
-| --- | --- | --- |
-| `orderbook.{depth}.{symbol}` | `orderbook.10.BTC-USDCx` | Order book snapshots and incremental updates |
-| `trade.{symbol}` | `trade.BTC-USDCx` | Public trade stream |
-| `ticker.{symbol}` | `ticker.BTC-USDCx` | 24-hour ticker updates |
-| `kline.{interval}.{symbol}` | `kline.1m.BTC-USDCx` | Candlestick (OHLCV) updates |
-| `all_liquidations.{symbol}` | `all_liquidations.BTC-USDCx` | Liquidation events |
-| `insurance_pool.{symbol}` | `insurance_pool.BTC-USDCx` | Insurance pool updates |
-| `adl_alert.{symbol}` | `adl_alert.BTC-USDCx` | ADL alert notifications |
+| Topic Pattern | Example | Description | First event on subscribe |
+| --- | --- | --- | --- |
+| `orderbook.{depth}.{symbol}` | `orderbook.10.BTC-USDCX` | Order book snapshots and incremental updates | Current book |
+| `trade.{symbol}` | `trade.BTC-USDCX` | Public trade stream | Next trade |
+| `ticker.{symbol}` | `ticker.BTC-USDCX` | 24-hour ticker updates | Current ticker |
+| `kline.{interval}.{symbol}` | `kline.1m.BTC-USDCX` | Candlestick (OHLCV) updates | Next update |
+| `all_liquidations.{symbol}` | `all_liquidations.BTC-USDCX` | Liquidation events | Next liquidation |
+| `insurance_pool.{symbol}` | `insurance_pool.BTC-USDCX` | Insurance pool updates | Current state |
+| `adl_alert.{symbol}` | `adl_alert.BTC-USDCX` | ADL alert notifications | Current state |
+
+- `{depth}` is `10`, `50` or `200`. Other values are refused.
+- `{interval}` is `1m`, `3m`, `5m`, `15m`, `30m`, `1h`, `2h`, `4h`, `6h`, `12h`, `1d`, `3d`, `1w` or `1M`.
 
 ---
 
@@ -31,12 +57,69 @@ Public topics provide real-time market data and do not require authentication.
 
 Private topics require authentication and stream account-specific events.
 
-| Topic | Description |
+| Topic | Description | First event on subscribe |
+| --- | --- | --- |
+| `order` | Order updates | Next update |
+| `position` | Position updates | Next update |
+| `execution` | Trade execution updates | Next fill |
+| `account_balance` | Account balance updates | Current balances |
+
+After you connect or reconnect, read open orders and positions over REST (`GET /api/v1/order/realtime`, `GET /api/v1/position/list`). The topics only send what changes after you subscribe.
+
+The first event can arrive before the `subscribed` reply.
+
+---
+
+## Follow the order book
+
+The first `orderbook` event is a full snapshot. The next ones are deltas.
+
+```json
+{
+  "op": "event",
+  "topic": "orderbook.10.BTC-USDCX",
+  "type": "delta",
+  "data": {
+    "s": "BTC-USDCx",
+    "ts": 1731541800120,
+    "b": [["68000.5", "0.42"], ["67999", "0"]],
+    "a": [["68001", "1.1"]],
+    "u": 184467,
+    "seq": 184467,
+    "mts": 1731541800118
+  },
+  "server_ts_ms": 1731541800121
+}
+```
+
+| Field | Meaning |
 | --- | --- |
-| `order` | Order updates |
-| `position` | Position updates |
-| `execution` | Trade execution updates |
-| `account_balance` | Account balance updates |
+| `type` | `snapshot` or `delta` |
+| `b`, `a` | Bids (highest first) and asks (lowest first), as `[price, size]` strings |
+| `u` | Update number of this topic. Use it to order events |
+| `ts` | When the system generated this data, in Unix milliseconds |
+| `mts` | Matching-engine time of this book, in Unix milliseconds |
+
+Keep your copy like this:
+
+```mermaid
+flowchart TD
+  A["orderbook event"] --> B{"type"}
+  B -->|"snapshot"| C["Replace the whole book. Store u"]
+  B -->|"delta"| D{"u lower than the last u?"}
+  D -->|"Yes"| E["Ignore the event"]
+  D -->|"No"| F["Apply each level. Store u"]
+  F --> G{"size is 0?"}
+  G -->|"Yes"| H["Remove the price"]
+  G -->|"No"| I["Set the price to the new size"]
+```
+
+- A size in a delta is the **new total** at that price, not a change.
+- Size `"0"` means the price left the top 10, 50 or 200 levels you follow.
+- Gaps in `u` are normal. No event is sent when nothing changed at your depth, so a gap does not mean that you lost a message.
+- A snapshot can arrive at any time. Always replace the whole book when it does.
+- To start again from a fresh snapshot, unsubscribe from the topic and subscribe again. Subscribing to a topic you already have does not send a new snapshot. Do this if your book looks wrong, for example when the best bid is at or above the best ask.
+- After a reconnect, drop your old book and wait for the snapshot.
 
 ---
 

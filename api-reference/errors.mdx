@@ -6,7 +6,7 @@ og:image: "https://docs.ekiden.fi/images/clipboard.jpeg"
 
 ![API Error Codes cover](/images/clipboard.jpeg)
 
-This page is the complete reference for errors returned by Ekiden's trading API. It covers both gateway responses and matching-engine rejections for placing, amending, and cancelling orders.
+This page lists the errors of Ekiden's trading API: gateway errors, validation errors, and matching-engine rejections for placing, amending, and cancelling orders.
 
 <Note>
   For the general error-response envelope, authentication requirements, and rate-limit conventions, see [API conventions](/api-reference/conventions).
@@ -14,38 +14,78 @@ This page is the complete reference for errors returned by Ekiden's trading API.
 
 ## How an error is returned
 
-Gateway failures use an HTTP status code and an error payload. Matching-engine rejections are normally returned with HTTP `400`; the payload contains the applicable `RejectReason` code.
+A failed request has an HTTP error status and this body. Use `code` in your program; `message` is for people.
 
 ```json
 {
-  "code": "EcInsufficientFunds",
-  "message": "Insufficient funds"
+  "code": "MissingExpireTimeForGtd",
+  "message": "MissingExpireTimeForGtd"
 }
 ```
 
-If an order is rejected without a more specific matching-engine reason, the gateway may return `OrderRejected`. Batch operations can return HTTP `202 Accepted` while the final result is pending; use the relevant order or execution endpoint to retrieve the outcome.
+If the request body itself cannot be read, the answer is plain text, not this JSON: `400` for broken JSON, `415` for a missing `Content-Type: application/json`, and `422` for a missing field or a wrong type.
+
+### HTTP 200 does not mean that an order is on the book
+
+Orders are matched after the gateway answers. **A matching-engine rejection usually does not arrive as an HTTP error.**
+
+| Request | What the HTTP status tells you | Where to find the outcome |
+| --- | --- | --- |
+| `/order/place` | `200`: the request was accepted, nothing more | Private `order` topic, or `GET /api/v1/order/realtime` |
+| `/order/amend` | `200`: the request was accepted, nothing more | `GET /api/v1/order/realtime`. To get the reason of a refusal, use `/order/amend-batch` with `await_outcome: true` |
+| `/order/cancel` | `200`: cancelled. `202`: not confirmed within 3 seconds. `400`: refused, with the rejection as `code` | In the response. After `202`, check the order |
+| `/order/cancel-all` | `200`: the request was accepted | Private `order` topic, or `GET /api/v1/order/realtime` |
+| `/order/place-batch`, `/order/amend-batch`, `/order/cancel-batch` | `200`: the batch was processed. Single orders in it can still have failed | `exit_info`, one entry per order |
+
+A rejected new order appears on the `order` topic with `order_status: "Rejected"` and the code in `reject_reason`. A resting order that the system cancels for lack of funds has `order_status: "Canceled"` or `"PartiallyFilledCanceled"`, `cancel_type: "CancelBySystem"` and `reject_reason: "EcInsufficientFunds"`.
+
+In a batch, `202` and `400` are values inside `exit_info`; the HTTP status stays `200`. The whole batch gets an HTTP error only when none of it was processed, for example `BatchSizeExceeded`, `FORBIDDEN` or `RateLimitExceeded`. See [Batches](/api-reference/integration/orders#batches) for examples.
+
+If a cancel is refused without a more specific reason, the code is `BAD_REQUEST` and the message contains `OrderRejected`. In `exit_info` the text is `OrderRejected`.
 
 ## Gateway API errors
 
 | HTTP status | Code | Meaning |
 | --- | --- | --- |
-| `400` | `BAD_REQUEST` | The request is malformed or fails endpoint validation. |
+| `400` | `BAD_REQUEST` | The request is malformed or fails endpoint validation. `message` says what is wrong. |
 | `401` | `UNAUTHORIZED` | Authentication is missing, invalid, or expired. |
 | `401` | `ROOT_ADDRESS_NOT_WHITELISTED` | The root address is not permitted for the requested operation. |
 | `401` | `CANTON_PARTY_NOT_PROVISIONED` | The Canton party has not been provisioned for access. |
 | `401` | `CANTON_ID_TOKEN_STALE` | The Canton identity token is no longer current. |
 | `401` | `CANTON_ID_TOKEN_INVALID` | The Canton identity token cannot be validated. |
 | `401` | `TIMESTAMP_OUTSIDE_ALLOWED_WINDOW` | The signed request timestamp is outside the permitted window. |
-| `403` | `FORBIDDEN` | The authenticated caller does not have permission for the operation. |
+| `403` | `FORBIDDEN` | The authenticated caller does not have permission for the operation, for example an API key without the `trade` scope. |
 | `403` | `ACCOUNT_BANNED_COMPETITIONS` | The account is restricted from competition-related access. |
-| `403` | `OPERATOR_EMAIL_DOMAIN_NOT_ALLOWED` | The operator email domain is not permitted. |
-| `403` | `ACCESS_NOT_ACTIVATED` | Trading access has not yet been activated. |
+| `403` | `ACCESS_NOT_ACTIVATED` | Trading access has not yet been activated. Reduce-only orders and cancels still work. |
 | `403` | `BLOCKED` | The caller or account is blocked. |
-| `404` | `NOT_FOUND` | The requested resource or route does not exist. |
+| `404` | `NOT_FOUND` | The requested resource does not exist. An unknown path gives `404` with an empty body. |
 | `429` | `RateLimitExceeded` | The request exceeds the applicable rate limit. |
 | `429` | `TRADING_BACKPRESSURE` | Trading requests are being throttled to protect the service. |
 | `500` | `INTERNAL` | An unexpected internal error occurred. |
 | `503` | `SERVICE_UNAVAILABLE` | A required service is unavailable or temporarily unable to process the request. |
+
+## Validation errors
+
+The gateway checks these before it accepts a request. All of them are HTTP `400`. In a batch, the same text is in that order's `exit_info` entry.
+
+| Code | Meaning |
+| --- | --- |
+| `UnknownSymbol` | No such market. REST symbols are case-sensitive: `BTC-USDCx`. |
+| `EmptySymbol` | `symbol` is empty. |
+| `InvalidPrice` | The price is not a decimal number, or is negative. |
+| `PriceUnderflow`, `PriceOverflow` | The price is too small or too large for the market's precision. |
+| `InvalidSize` | The quantity is not a decimal number, or is negative. |
+| `SizeUnderflow`, `SizeOverflow` | The quantity is too small or too large for the market's precision. |
+| `MissingExpireTimeForGtd` | A `GTD` order has no `expire_time`. |
+| `MissingOrderIdOrOrderLinkId` | An amend or cancel has neither `order_id` nor `order_link_id`. |
+| `BatchSizeExceeded` | More than 20 orders in one batch. |
+| `InvalidLeverageFormat` | Leverage is not a whole number. |
+| `InvalidLeverage` | Leverage is outside the market's range. |
+| `InvalidAmount` | The amount is not valid. |
+| `InvalidSubAccountAddress`, `InvalidAddress` | The address is not valid hex, or is longer than 32 bytes. |
+| `InvalidIdFormat` | An ID in the path is not a UUID. |
+| `InvalidLimit` | `limit` is 0 or above the maximum. See [page size](/api-reference/conventions#page-size). |
+| `SystemInKillSwitch` | This action is paused for the market or for the whole exchange. Try again later. |
 
 ## Matching-engine rejection codes
 
@@ -162,11 +202,13 @@ The codes below are returned as `RejectReason` values. A code can apply to more 
 
 ## Integration guidance
 
-1. Use the HTTP status to determine whether to retry, re-authenticate, or correct the request.
-2. For HTTP `400` order rejections, branch on the returned `RejectReason` rather than parsing the human-readable message.
-3. Do not retry validation, risk, precision, or order-state rejections unchanged. Correct the request first.
-4. Back off and retry only transient errors such as `429`, `503`, or `500`; respect any rate-limit headers and use exponential backoff with jitter.
-5. For `202 Accepted` batch results, wait for the final status through the appropriate order or execution query rather than treating acceptance as execution.
+1. Use the HTTP status to decide whether to retry, sign in again, or correct the request.
+2. After you place an order, wait for its status on the `order` topic. Do not treat HTTP `200` as an order on the book.
+3. Use `code`, `reject_reason` or the `exit_info` text in your program, not the human-readable message.
+4. Do not retry validation, risk, precision, or order-state rejections unchanged. Correct the request first.
+5. Back off and retry only `429`, `500` and `503`. Respect `Retry-After`, and use exponential backoff with jitter.
+6. Before you place an order again after a timeout or a `5xx`, check whether the first one exists. Set your own `order_link_id` on every order, and look it up with `GET /api/v1/order/realtime?sub_account_address=<SUB_ACCOUNT_ADDRESS>&order_link_id=<your id>&open_only=false`.
+7. After a `202`, or a `PendingFinalOutcome` in a batch, check the order before you act. It is not a success.
 
 <Warning>
   Do not assume that a code is exclusive to one endpoint. The matching engine may return an applicable shared rejection code for any order lifecycle operation.
