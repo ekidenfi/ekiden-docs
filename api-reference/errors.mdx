@@ -32,7 +32,7 @@ Orders are matched after the gateway answers. **A matching-engine rejection usua
 | Request | What the HTTP status tells you | Where to find the outcome |
 | --- | --- | --- |
 | `/order/place` | `200`: the request was accepted, nothing more | Private `order` topic. `GET /api/v1/order/realtime` shows accepted orders, but not orders refused before matching |
-| `/order/amend` | `200`: the request was accepted, nothing more | `GET /api/v1/order/realtime`. To get the reason of a refusal, use `/order/amend-batch` with `await_outcome: true` |
+| `/order/amend` | `200`: the request was accepted, nothing more | `GET /api/v1/order/realtime`. To get the reason of a refusal, use `/order/amend-batch` with `await_outcome: true` and name the order by `order_id` |
 | `/order/cancel` | `200`: cancelled. `202`: not confirmed within 3 seconds. `400`: refused, with the rejection as `code` | In the response. After `202`, check the order |
 | `/order/cancel-all` | `200`: the request was accepted | Private `order` topic, or `GET /api/v1/order/realtime` |
 | `/order/place-batch`, `/order/amend-batch`, `/order/cancel-batch` | `200`: the batch was processed. Single orders in it can still have failed | `exit_info`, one entry per order |
@@ -70,7 +70,7 @@ If a cancel is refused without a more specific reason, the code is `BAD_REQUEST`
 
 ## Validation errors
 
-The gateway checks these before it accepts a request. All of them are HTTP `400`. In a batch, the same text is in that order's `exit_info` entry.
+The gateway checks these before it accepts a request. All of them are HTTP `400`. In a batch, the same text is in that order's `exit_info` entry, with one exception noted in the table.
 
 | Code | Meaning |
 | --- | --- |
@@ -81,12 +81,13 @@ The gateway checks these before it accepts a request. All of them are HTTP `400`
 | `InvalidSize` | The quantity is not a decimal number, or is negative. |
 | `SizeUnderflow`, `SizeOverflow` | The quantity is too small or too large for the market's precision. |
 | `MissingExpireTimeForGtd` | A `GTD` order has no `expire_time`. |
-| `MissingOrderIdOrOrderLinkId` | An amend or cancel has neither `order_id` nor `order_link_id`. |
+| `MissingOrderIdOrOrderLinkId` | An amend or cancel has neither `order_id` nor `order_link_id`. In a batch, the `exit_info` text is not this code but a sentence that starts with `Bad request:`. |
 | `BatchSizeExceeded` | More than 20 orders in one batch. |
 | `InvalidLeverageFormat` | Leverage is not a whole number. |
 | `InvalidLeverage` | Leverage is outside the market's range. |
 | `InvalidAmount` | The amount is not valid. |
-| `InvalidSubAccountAddress`, `InvalidAddress` | The address is not valid hex, or is longer than 32 bytes. |
+| `InvalidSubAccountAddress` | The address is not one of your sub-accounts. Take it from `GET /api/v1/user/sub-accounts`. |
+| `InvalidAddress` | The address is empty, is not valid hex, or is longer than 32 bytes. |
 | `InvalidIdFormat` | An ID in the path is not a UUID. |
 | `InvalidLimit` | `limit` is 0 or above the maximum. See [page size](/api-reference/conventions#page-size). |
 | `SystemInKillSwitch` | This action is paused for the market or for the whole exchange. Try again later. |

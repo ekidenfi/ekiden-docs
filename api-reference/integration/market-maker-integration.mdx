@@ -243,7 +243,7 @@ HTTP `200` on `/order/place` or `/order/amend` means that the request was accept
 
 A refused amend can send the same status for an order that is still open. Read the order from `GET /api/v1/order/realtime` before you drop it. See [Order results](/api-reference/integration/orders#order-results).
 
-To get the final result in the response, send orders in a batch with `await_outcome: true`. See [Batches](/api-reference/integration/orders#batches).
+To get the final result in the response, send orders in a batch with `await_outcome: true`. In an amend batch, name each order by `order_id`. See [Batches](/api-reference/integration/orders#batches).
 
 [API Error Codes](/api-reference/errors) lists every code and how each request reports failure.
 

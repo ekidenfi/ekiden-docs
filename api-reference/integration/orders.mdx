@@ -150,9 +150,11 @@ Most rejections (funds, reduce-only, price, size) happen before the order reache
 - `exit_info`, if you sent the order in a [batch](#batches) with `await_outcome: true`
 - `GET /api/v1/order/history` with `order_status=Rejected`, after a short delay
 
-`GET /api/v1/order/realtime` does not list these orders. It shows open orders and, with `open_only=false`, recently closed ones. Those include orders that the book itself rejected, such as a post-only order that would trade at once or a FOK order that cannot fill.
+`GET /api/v1/order/realtime` does not list these orders. It shows open orders and, with `open_only=false`, recently closed ones. Those include orders that the book itself rejected, such as a FOK order that cannot fill.
 
-**Amended orders.** `qty` and `price` are both required, as strings. `qty` is the new total size of the order, including what is already filled. To get the reason of a refusal in the response, use `/order/amend-batch` with `await_outcome: true`.
+A post-only order that would trade at once is normally refused before it reaches the book, with `EcPostOnlyWillTakeLiquidity`. Look for it in the three places above, not in `/order/realtime`.
+
+**Amended orders.** `qty` and `price` are both required, as strings. `qty` is the new total size of the order, including what is already filled. To get the reason of a refusal in the response, use `/order/amend-batch` with `await_outcome: true` and name the order by `order_id`.
 
 If an amend is refused, the `order` topic can send this order with `order_status: "Rejected"` and `leaves_qty: "0"` although it is still open with its old price and size. The order history can show the same. Read the order from `GET /api/v1/order/realtime` before you treat it as closed.
 
@@ -228,6 +230,7 @@ The HTTP status is `200` even if some orders fail. Read `exit_info`, which has o
 
 - `result` lists only the successful orders, so its positions differ from your request. Match by `order_link_id`.
 - "Done" for a placed order means that the exchange took it. Fills arrive on the `execution` topic.
+- In an amend batch with `await_outcome: true`, name each order by `order_id`, which `/order/place` returns. If you send only `order_link_id`, a successful amend of an order with no fills yet is reported as `PendingFinalOutcome` after 3 seconds.
 - In an amend batch, one order can stop the others of the same market and sub-account:
   - If one amend fails a size, price or reduce-only check, none of them is amended, and all get the same error.
   - If one order appears twice, none of them is amended (`EcCancelReplaceOrder`). Name each order once.
