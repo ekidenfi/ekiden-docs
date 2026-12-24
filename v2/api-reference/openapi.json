@@ -1086,25 +1086,27 @@
           {
             "name": "start_time",
             "in": "query",
+            "description": "Unix time in milliseconds. Returns funding rates charged at or after this time.",
             "required": false,
             "schema": {
               "type": [
-                "string",
+                "integer",
                 "null"
               ],
-              "format": "date-time"
+              "format": "int64"
             }
           },
           {
             "name": "end_time",
             "in": "query",
+            "description": "Unix time in milliseconds. Returns funding rates charged at or before this time.",
             "required": false,
             "schema": {
               "type": [
-                "string",
+                "integer",
                 "null"
               ],
-              "format": "date-time"
+              "format": "int64"
             }
           },
           {
@@ -5958,9 +5960,10 @@
             "type": "string"
           },
           "funding_time": {
-            "type": "string",
-            "format": "date-time",
-            "example": "1672531200000"
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix time in milliseconds.",
+            "example": 1672531200000
           },
           "symbol": {
             "$ref": "#/components/schemas/Symbol"
