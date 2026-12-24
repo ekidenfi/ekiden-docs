@@ -5,35 +5,28 @@ description: "Initialize the Ekiden TypeScript SDK to connect to the REST and We
 
 ## Supported Environments
 
-The SDK provides predefined configurations for supported environments.
+Pass the URLs of your environment to the client. The SDK has no predefined configurations.
 
-| API Version | Environment | REST API | Public WebSocket | Private WebSocket |
+| API Version | Environment | `baseURL` | `wsURL` | `privateWSURL` |
 | --- | --- | --- | --- | --- |
-| V1 (Single-Collateral) | Mainnet | `https://api.ekiden.fi/api/v1` | `wss://api.ekiden.fi/ws/public` | `wss://api.ekiden.fi/ws/private` |
-| V1 (Single-Collateral) | Testnet | `https://api.testnet.ekiden.fi/api/v1` | `wss://api.testnet.ekiden.fi/ws/public` | `wss://api.testnet.ekiden.fi/ws/private` |
-| V2 (Multi-Collateral) | Mainnet | `https://api.dev.ekiden.fi/api/v1` | `wss://api.dev.ekiden.fi/ws/public` | `wss://api.dev.ekiden.fi/ws/private` |
+| V1 (Single-Collateral) | Mainnet | `https://api.ekiden.fi` | `wss://api.ekiden.fi/ws/public` | `wss://api.ekiden.fi/ws/private` |
+| V1 (Single-Collateral) | Testnet | `https://api.testnet.ekiden.fi` | `wss://api.testnet.ekiden.fi/ws/public` | `wss://api.testnet.ekiden.fi/ws/private` |
+| V2 (Multi-Collateral) | Mainnet | `https://api.dev.ekiden.fi` | `wss://api.dev.ekiden.fi/ws/public` | `wss://api.dev.ekiden.fi/ws/private` |
 
 ## Initialize the Client
-
-```ts
-import { EkidenClient, TESTNET } from "@ekidenfi/ts-sdk";
-
-const ekiden = new EkidenClient(TESTNET);
-```
-
-## Custom Configuration
-
-You can also provide a custom configuration.
 
 ```ts
 import { EkidenClient } from "@ekidenfi/ts-sdk";
 
 const ekiden = new EkidenClient({
-  baseURL: "https://your-api.example.com",
-  wsURL: "wss://your-api.example.com/ws/public",
-  privateWSURL: "wss://your-api.example.com/ws/private",
+  baseURL: "https://api.ekiden.fi", // V1 Mainnet
+  wsURL: "wss://api.ekiden.fi/ws/public",
+  privateWSURL: "wss://api.ekiden.fi/ws/private",
   apiPrefix: "/api/v1",
+  contractAddress: "", // required by the type, not used
 });
 ```
+
+`baseURL` is the host only: the SDK adds `apiPrefix`. Leave out `wsURL` and `privateWSURL` if you do not need the WebSocket streams.
 
 After initializing the client, continue with the Authentication guide to obtain a JWT or configure API Key authentication.

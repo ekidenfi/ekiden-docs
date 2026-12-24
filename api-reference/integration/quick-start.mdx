@@ -7,15 +7,16 @@ This guide shows how to authenticate with the Ekiden TypeScript SDK and make you
 ## Initialize the client
 
 ```ts
-import {
-  Account,
-  Ed25519PrivateKey,
-  EkidenClient,
-  TESTNET,
-} from "@ekidenfi/ts-sdk";
+import { Account, Ed25519PrivateKey, EkidenClient } from "@ekidenfi/ts-sdk";
 
-const ekiden = new EkidenClient(TESTNET);
+const ekiden = new EkidenClient({
+  baseURL: "https://api.ekiden.fi", // V1 Mainnet
+  apiPrefix: "/api/v1",
+  contractAddress: "", // required by the type, not used
+});
 ```
+
+For the other environments, see [Client Initialization](/api-reference/integration/initialization).
 
 ## Authenticate
 
