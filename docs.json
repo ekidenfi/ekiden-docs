@@ -49,6 +49,7 @@
                   "index",
                   "architecture",
                   "fees",
+                  "funding",
                   "vip-program",
                   "points-program"
                 ]
@@ -180,6 +181,7 @@
                   "v2/architecture",
                   "v2/collateral",
                   "v2/fees",
+                  "v2/funding",
                   "vip-program",
                   "points-program"
                 ]

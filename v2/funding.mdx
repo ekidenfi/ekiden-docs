@@ -1,0 +1,86 @@
+---
+title: "Funding & Mark Price"
+sidebarTitle: "Funding & Mark Price"
+description: "How the funding rate is calculated and charged, when it is zero, and which price sets your PnL and liquidation."
+---
+
+Funding is a payment between long and short traders. It is charged **every 10 minutes**, at :00, :10, :20 and so on.
+
+- Rate above zero: longs pay shorts.
+- Rate below zero: shorts pay longs.
+
+<Note>
+  Funding is usually **not zero** when the market trades at the index price. The base rate is 0.01% per 8 hours, so a 10,000 USDCx long pays about 1 USDCx every 8 hours, or about 11% a year. A short of the same size receives it.
+</Note>
+
+## What you pay
+
+```text
+payment = position size × index price × funding rate
+```
+
+Only a position that is open at a funding time pays or receives. How long you held it within the 10 minutes does not matter.
+
+Funding first shows as unrealized funding on the position and counts in your account equity straight away. It is settled when you trade that market again, or when the position is liquidated or closed by the system. It is taken from USDCx first, then from your stablecoins; see [Losses, funding and debt](/v2/collateral#losses-funding-and-debt).
+
+## How the rate is calculated
+
+```text
+8-hour rate = P + clamp(0.01% − P, −0.05%, +0.05%)
+funding rate = 8-hour rate ÷ 48
+```
+
+`P` is the average premium over the 10 minutes, weighted by time. The premium shows how far the order book is from the index price:
+
+- Index between the best bid and the best ask: the premium is 0.
+- Best bid above the index: the premium is positive, `(best bid − index) ÷ index`.
+- Best ask below the index: the premium is negative, `(best ask − index) ÷ index`.
+
+While `P` is between −0.04% and +0.06%, the 8-hour rate stays at 0.01%. A cap limits the rate in both directions.
+
+Examples for a long position worth 10,000 USDCx, if the premium stays the same for 8 hours:
+
+| Average premium | 8-hour rate | 10-minute rate | The long |
+| --- | --- | --- | --- |
+| 0% | 0.01% | 0.000208% | pays 1 USDCx |
+| +0.05% | 0.01% | 0.000208% | pays 1 USDCx |
+| +0.10% | 0.05% | 0.001042% | pays 5 USDCx |
+| −0.10% | −0.05% | −0.001042% | receives 5 USDCx |
+
+## When the rate is zero
+
+The premium is measured only while the order book has both a bid and an ask, the spread is at most 1% of the index price, the middle of the book is within 1% of the index price, and the index price is valid. Time outside these conditions counts as a premium of 0.
+
+Nothing is charged for an interval when:
+
+- the order book did not meet these conditions at any point in the interval;
+- funding is paused when the interval ends;
+- the market is closed. This applies to markets with trading hours, such as gold.
+
+If several funding times in a row are missed, for example during maintenance, they are not charged later.
+
+## Mark price
+
+The mark price sets your unrealized PnL, margin and liquidation. It is not the last traded price.
+
+```text
+mark price = index price + smoothed premium of the order book
+```
+
+- **Index price** comes from price oracles, not from trades on Ekiden.
+- **Smoothed premium** follows the distance between the middle of the order book and the index. It moves more slowly when the book is thin or the spread is wide.
+- **Limits**: the mark price stays within one spread of the best bid and ask, and within a set distance of the index price while the index is up to date.
+- **Closed markets**: while a market with trading hours is closed, its mark price stays fixed.
+
+## In the API
+
+| Value | Where | Meaning |
+| --- | --- | --- |
+| `funding_rate` | `GET /api/v1/market/tickers` | Rate charged at the last funding time, for one interval, as a fraction: `0.000002083` is 0.0002083%. Multiply by 48 for the 8-hour rate |
+| `next_funding_time` | `GET /api/v1/market/tickers` | Next funding time, Unix milliseconds |
+| `mark_price`, `index_price` | `GET /api/v1/market/tickers` | Current mark and index price |
+| `funding_interval` | `GET /api/v1/market/instruments-info` | Funding interval in minutes |
+| `funding_rate`, `funding_time` | `GET /api/v1/market/funding/history` | Past rates. `limit` is 100 by default and at most 1000 |
+| `unrealized_funding`, `cum_funding` | `GET /api/v1/position/list` | Funding not settled yet, and funding settled so far. Positive: you receive |
+
+Read the interval from `funding_interval` instead of hard-coding 10 minutes. See [PnL, Margin & Funding](/v2/api-reference/integration/pnl-margin-fr) for the position fields.
