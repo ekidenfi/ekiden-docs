@@ -73,7 +73,7 @@ All streaming updates are delivered using the following envelope:
 }
 ```
 
-An error does not close the connection.
+An error does not close the connection, except `BLOCKED`.
 
 | `message` starts with | Cause |
 | --- | --- |
@@ -85,6 +85,7 @@ An error does not close the connection.
 | `INVALID_TOPIC_FOR_PUBLIC_WS` | Private topics are only on `/ws/private`. |
 | `AUTH_NOT_SUPPORTED_ON_PUBLIC_WS` | Authenticate on `/ws/private`, not on `/ws/public`. |
 | `ALREADY_AUTHENTICATED` | This connection is already authenticated. |
+| `BLOCKED` | Your account or API key is blocked. The server closes the connection. `req_id` is `null`. |
 | `account_balance snapshot unavailable` | The balances could not be read, so `account_balance` is not subscribed. Subscribe to it again. |
 
 The three limit errors include the limit in force. See [Rate Limits](/api-reference/rate-limits#websocket-limits).
