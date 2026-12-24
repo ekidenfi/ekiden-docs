@@ -2145,7 +2145,7 @@
         "parameters": [
           {
             "name": "sub_account_address",
-            "in": "path",
+            "in": "query",
             "description": "Trading vault address (subaccount) to query against.",
             "required": true,
             "schema": {
@@ -2154,8 +2154,8 @@
           },
           {
             "name": "symbol",
-            "in": "path",
-            "required": true,
+            "in": "query",
+            "required": false,
             "schema": {
               "oneOf": [
                 {
@@ -2169,8 +2169,8 @@
           },
           {
             "name": "order_id",
-            "in": "path",
-            "required": true,
+            "in": "query",
+            "required": false,
             "schema": {
               "oneOf": [
                 {
@@ -2184,8 +2184,8 @@
           },
           {
             "name": "order_link_id",
-            "in": "path",
-            "required": true,
+            "in": "query",
+            "required": false,
             "schema": {
               "oneOf": [
                 {
@@ -2199,8 +2199,8 @@
           },
           {
             "name": "order_filter",
-            "in": "path",
-            "required": true,
+            "in": "query",
+            "required": false,
             "schema": {
               "oneOf": [
                 {
@@ -2214,8 +2214,8 @@
           },
           {
             "name": "order_status",
-            "in": "path",
-            "required": true,
+            "in": "query",
+            "required": false,
             "schema": {
               "type": [
                 "array",
@@ -2228,32 +2228,35 @@
           },
           {
             "name": "start_time",
-            "in": "path",
-            "required": true,
+            "in": "query",
+            "description": "Unix time in milliseconds. Returns orders last updated at or after this time.",
+            "required": false,
             "schema": {
               "type": [
-                "string",
+                "integer",
                 "null"
               ],
-              "format": "date-time"
+              "format": "int64"
             }
           },
           {
             "name": "end_time",
-            "in": "path",
-            "required": true,
+            "in": "query",
+            "description": "Unix time in milliseconds. Returns orders last updated at or before this time.",
+            "required": false,
             "schema": {
               "type": [
-                "string",
+                "integer",
                 "null"
               ],
-              "format": "date-time"
+              "format": "int64"
             }
           },
           {
             "name": "limit",
-            "in": "path",
-            "required": true,
+            "in": "query",
+            "description": "Number of orders to return, 1 to 1000. Default: 200.",
+            "required": false,
             "schema": {
               "type": [
                 "integer",
@@ -2265,8 +2268,9 @@
           },
           {
             "name": "cursor",
-            "in": "path",
-            "required": true,
+            "in": "query",
+            "description": "`next_page_cursor` from the previous response.",
+            "required": false,
             "schema": {
               "type": [
                 "string",
@@ -5047,6 +5051,13 @@
             ],
             "description": "Cap on one user's trading balance in whole tokens; `null` when uncapped."
           },
+          "price": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Latest oracle USD price of one whole token, before weights, e.g. `\"3608.18\"`. For display: it\nmay lag the price trading uses by a few seconds. `null` until there is a price."
+          },
           "status": {
             "$ref": "#/components/schemas/CollateralAssetStatus"
           },
@@ -5555,6 +5566,14 @@
           "CreateByArbitrage",
           "CreateByDdh",
           "CreateByBboOrder"
+        ]
+      },
+      "Depth": {
+        "type": "string",
+        "enum": [
+          "10",
+          "50",
+          "200"
         ]
       },
       "DisclosedContract": {
@@ -6709,6 +6728,18 @@
           "1M"
         ]
       },
+      "IntervalTime": {
+        "type": "string",
+        "enum": [
+          "5m",
+          "15m",
+          "30m",
+          "1h",
+          "4h",
+          "1d",
+          "4d"
+        ]
+      },
       "InviteCodeEntry": {
         "type": "object",
         "required": [
@@ -7419,6 +7450,15 @@
             "minimum": 0
           }
         }
+      },
+      "OrderFilter": {
+        "type": "string",
+        "enum": [
+          "Active",
+          "StopOrder",
+          "TpSlOrder",
+          "OcoOrder"
+        ]
       },
       "OrderId": {
         "type": "string",
@@ -9182,6 +9222,13 @@
             "type": "boolean",
             "description": "One-shot quests: ever claimed. Daily quests: claimed for the current\nUTC day."
           },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Card description; `null` = derive one from `trigger` and `params`."
+          },
           "kind": {
             "type": "string",
             "description": "`one_shot` or `daily`."
@@ -9202,6 +9249,13 @@
           "reward_xp": {
             "type": "string",
             "description": "XP paid per claim; string-encoded like every XP amount on the wire."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Card title; `null` = use your own default for the trigger."
           },
           "trigger": {
             "type": "string",
