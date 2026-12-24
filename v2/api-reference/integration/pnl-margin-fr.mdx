@@ -20,7 +20,7 @@ GET /api/v1/position/list?sub_account_address=<SUB_ACCOUNT_ADDRESS>
 | `size` | Position size, always positive |
 | `avg_price` | Average entry price |
 | `mark_price` | Mark price |
-| `position_value` | Position value |
+| `position_value` | Position size times the average entry price, not the mark price |
 | `unrealized_pnl` | What you would receive, or pay if negative, by closing at the current mark price |
 | `realized_pnl_cur` | Realized PnL from fills since this position was last opened |
 | `realized_pnl_cum` | Sum of all earlier `realized_pnl_cur` values and the current one |
@@ -28,8 +28,8 @@ GET /api/v1/position/list?sub_account_address=<SUB_ACCOUNT_ADDRESS>
 | `cum_funding` | Funding already settled for this position. Positive: you received |
 | `margin_mode` | `Cross` or `Isolated` |
 | `leverage` | Position leverage |
-| `position_im`, `position_mm` | Initial and maintenance margin |
-| `position_im_by_mp`, `position_mm_by_mp` | The same, calculated at the mark price |
+| `position_im`, `position_mm` | Initial and maintenance margin, calculated at the mark price |
+| `position_im_by_mp`, `position_mm_by_mp` | The same values as `position_im` and `position_mm` |
 | `liq_price` | Estimated liquidation price |
 | `bust_price` | Bankruptcy price |
 

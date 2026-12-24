@@ -56,7 +56,7 @@ A second `429` code, `TRADING_BACKPRESSURE`, means that the exchange is slowing 
 
 ## WebSocket limits
 
-These limits apply to each connection:
+These limits apply to each connection on Mainnet, `api.ekiden.fi`. Other environments can have different limits; the error message shows the limit in force.
 
 | Limit | Value | Error when exceeded |
 | --- | --- | --- |
@@ -66,6 +66,6 @@ These limits apply to each connection:
 
 - Put several topics in one `subscribe` message. Thirty topics need three messages.
 - `unsubscribe` messages do not count.
-- The error message includes the limit in force. The connection stays open.
-- To follow more than 30 topics, open another connection.
+- The connection stays open after such an error.
+- To follow more topics than one connection allows, open another one.
 - The server sends a ping frame every 10 seconds and closes the connection if it gets no pong frame for 30 seconds. See [heartbeats](/api-reference/conventions#12-websocket-heartbeats).

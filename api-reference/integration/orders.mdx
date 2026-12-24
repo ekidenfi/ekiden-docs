@@ -60,7 +60,9 @@ This section describes all supported order types for entries and how Time-in-For
   - Executes immediately against the order book at the best available prices.
   - Set `time_in_force` to `"IOC"` or `"FOK"`. Other values are rejected with `EcMarketOrderNoSupportTif`.
   - Set `price` to `"0"`. The field is required, but a market order does not use it.
-  - Any unfilled remainder does not rest on the book.
+  - It fills only within a small distance of the best price. The default is `default_slippage_tolerance` in `GET /api/v1/market/instruments-info`; `{ "percent": 0.05 }` means 0.05%.
+  - To change the distance for one order, set `slippage_tolerance`, for example `{ "percent": 0.5 }` for 0.5%. The market's own price limits still apply.
+  - With `"IOC"`, what cannot fill within the distance is cancelled, so an order that closes a position can fill only in part. With `"FOK"`, the whole order is rejected. Nothing rests on the book.
 - Limit
   - `order_type: "Limit"`
   - Executes up to the specified `price`; any unfilled remainder can rest on the book depending on TIF.
@@ -140,9 +142,19 @@ A resting order cancelled this way has `cancel_type: "CancelBySmp"`.
 
 HTTP `200` on `/order/place` and `/order/amend` means that the request was accepted. Matching happens after that.
 
-**Placed orders.** Watch the private WebSocket `order` topic, or read `GET /api/v1/order/realtime`. A rejected order has `order_status: "Rejected"` and a `reject_reason` such as `EcInsufficientFunds`.
+**Placed orders.** Watch the private WebSocket `order` topic. A rejected order has `order_status: "Rejected"` and a `reject_reason` such as `EcInsufficientFunds`.
 
-**Amended orders.** `qty` and `price` are both required, as strings. `qty` is the new total size of the order, including what is already filled. To get the reason of a refusal in the response, use `/order/amend-batch` with `await_outcome: true`. After a refused amend, read the order from `GET /api/v1/order/realtime` before you act on it.
+Most rejections (funds, reduce-only, price, size) happen before the order reaches the book. You can find them in three places:
+
+- the event on the `order` topic
+- `exit_info`, if you sent the order in a [batch](#batches) with `await_outcome: true`
+- `GET /api/v1/order/history` with `order_status=Rejected`, after a short delay
+
+`GET /api/v1/order/realtime` does not list these orders. It shows open orders and, with `open_only=false`, recently closed ones. Those include orders that the book itself rejected, such as a post-only order that would trade at once or a FOK order that cannot fill.
+
+**Amended orders.** `qty` and `price` are both required, as strings. `qty` is the new total size of the order, including what is already filled. To get the reason of a refusal in the response, use `/order/amend-batch` with `await_outcome: true`.
+
+If an amend is refused, the `order` topic can send this order with `order_status: "Rejected"` and `leaves_qty: "0"` although it is still open with its old price and size. The order history can show the same. Read the order from `GET /api/v1/order/realtime` before you treat it as closed.
 
 **Cancelled orders.** `/order/cancel` waits up to 3 seconds for the result:
 
@@ -216,7 +228,9 @@ The HTTP status is `200` even if some orders fail. Read `exit_info`, which has o
 
 - `result` lists only the successful orders, so its positions differ from your request. Match by `order_link_id`.
 - "Done" for a placed order means that the exchange took it. Fills arrive on the `execution` topic.
-- In an amend batch, name each order once. If one order appears twice, no order of that market in the batch is amended (`EcCancelReplaceOrder`).
+- In an amend batch, one order can stop the others of the same market and sub-account:
+  - If one amend fails a size, price or reduce-only check, none of them is amended, and all get the same error.
+  - If one order appears twice, none of them is amended (`EcCancelReplaceOrder`). Name each order once.
 
 See [API Error Codes](/api-reference/errors) for all codes.
 

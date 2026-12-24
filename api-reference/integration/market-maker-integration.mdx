@@ -241,6 +241,8 @@ A typical market maker integration follows this sequence:
 
 HTTP `200` on `/order/place` or `/order/amend` means that the request was accepted, not that the order is on the book. If a new order is rejected, you learn it later on the private `order` topic, from `order_status: "Rejected"` and `reject_reason`.
 
+A refused amend can send the same status for an order that is still open. Read the order from `GET /api/v1/order/realtime` before you drop it. See [Order results](/api-reference/integration/orders#order-results).
+
 To get the final result in the response, send orders in a batch with `await_outcome: true`. See [Batches](/api-reference/integration/orders#batches).
 
 [API Error Codes](/api-reference/errors) lists every code and how each request reports failure.

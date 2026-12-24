@@ -64,7 +64,7 @@ Private topics require authentication and stream account-specific events.
 | `execution` | Trade execution updates | Next fill |
 | `account_balance` | Account balance updates | Current balances |
 
-After you connect or reconnect, read open orders and positions over REST (`GET /api/v1/order/realtime`, `GET /api/v1/position/list`). The topics only send what changes after you subscribe.
+After you connect or reconnect, read open orders and positions over REST (`GET /api/v1/order/realtime`, `GET /api/v1/position/list`). The topics only send what changes after you subscribe. Read them again if your client has fallen behind, because the server can skip events for a slow client.
 
 The first event can arrive before the `subscribed` reply.
 
@@ -116,9 +116,10 @@ flowchart TD
 
 - A size in a delta is the **new total** at that price, not a change.
 - Size `"0"` means the price left the top 10, 50 or 200 levels you follow.
-- Gaps in `u` are normal. No event is sent when nothing changed at your depth, so a gap does not mean that you lost a message.
+- Gaps in `u` are normal. No event is sent when nothing changed at your depth, so a gap alone does not mean that you lost a message.
+- Read messages without delay. If your client falls behind, the server can skip events without a notice, and `u` does not show it. Take a fresh snapshot after your client has fallen behind, and from time to time.
 - A snapshot can arrive at any time. Always replace the whole book when it does.
-- To start again from a fresh snapshot, unsubscribe from the topic and subscribe again. Subscribing to a topic you already have does not send a new snapshot. Do this if your book looks wrong, for example when the best bid is at or above the best ask.
+- To take a fresh snapshot, unsubscribe from the topic and subscribe again. Subscribing to a topic you already have does not send a new snapshot. Do this if your book looks wrong, for example when the best bid is at or above the best ask.
 - After a reconnect, drop your old book and wait for the snapshot.
 
 ---

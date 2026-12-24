@@ -31,13 +31,17 @@ Orders are matched after the gateway answers. **A matching-engine rejection usua
 
 | Request | What the HTTP status tells you | Where to find the outcome |
 | --- | --- | --- |
-| `/order/place` | `200`: the request was accepted, nothing more | Private `order` topic, or `GET /api/v1/order/realtime` |
+| `/order/place` | `200`: the request was accepted, nothing more | Private `order` topic. `GET /api/v1/order/realtime` shows accepted orders, but not orders refused before matching |
 | `/order/amend` | `200`: the request was accepted, nothing more | `GET /api/v1/order/realtime`. To get the reason of a refusal, use `/order/amend-batch` with `await_outcome: true` |
 | `/order/cancel` | `200`: cancelled. `202`: not confirmed within 3 seconds. `400`: refused, with the rejection as `code` | In the response. After `202`, check the order |
 | `/order/cancel-all` | `200`: the request was accepted | Private `order` topic, or `GET /api/v1/order/realtime` |
 | `/order/place-batch`, `/order/amend-batch`, `/order/cancel-batch` | `200`: the batch was processed. Single orders in it can still have failed | `exit_info`, one entry per order |
 
-A rejected new order appears on the `order` topic with `order_status: "Rejected"` and the code in `reject_reason`. A resting order that the system cancels for lack of funds has `order_status: "Canceled"` or `"PartiallyFilledCanceled"`, `cancel_type: "CancelBySystem"` and `reject_reason: "EcInsufficientFunds"`.
+A rejected new order appears on the `order` topic with `order_status: "Rejected"` and the code in `reject_reason`. `GET /api/v1/order/history` with `order_status=Rejected` lists it too, after a short delay.
+
+If an amend is refused, the `order` topic can send that order with `order_status: "Rejected"` and `leaves_qty: "0"` although it is still open with its old price and size. Read it from `GET /api/v1/order/realtime` before you treat it as closed.
+
+A resting order that the system cancels for lack of funds has `order_status: "Canceled"` or `"PartiallyFilledCanceled"`, `cancel_type: "CancelBySystem"` and `reject_reason: "EcInsufficientFunds"`.
 
 In a batch, `202` and `400` are values inside `exit_info`; the HTTP status stays `200`. The whole batch gets an HTTP error only when none of it was processed, for example `BatchSizeExceeded`, `FORBIDDEN` or `RateLimitExceeded`. See [Batches](/api-reference/integration/orders#batches) for examples.
 
@@ -102,7 +106,7 @@ The codes below are returned as `RejectReason` values. A code can apply to more 
 | `EcUnknownSide` | The order side is unsupported or invalid. |
 | `EcUnknownTimeInForce` | The time-in-force value is unsupported or invalid. |
 | `EcWronglyRouted` | The request was routed to an incorrect matching-engine destination. |
-| `EcMarketOrderPriceIsNotZero` | A market order must not include a non-zero price. |
+| `EcMarketOrderPriceIsNotZero` | Reserved, not returned now. The `price` of a market order is not used. |
 | `EcLimitOrderInvalidPrice` | The limit price is invalid. |
 | `EcNoEnoughQtyToFill` | The available quantity is insufficient to fill the order. |
 | `EcNoImmediateQtyToFill` | No quantity is immediately available to fill the order. |
@@ -151,7 +155,7 @@ The codes below are returned as `RejectReason` values. A code can apply to more 
 | `EcUnknownOrderType` | The order type is unsupported or invalid. |
 | `EcUnknownSide` | The order side is unsupported or invalid. |
 | `EcUnknownTimeInForce` | The time-in-force value is unsupported or invalid. |
-| `EcMarketOrderPriceIsNotZero` | A market order must not include a non-zero price. |
+| `EcMarketOrderPriceIsNotZero` | Reserved, not returned now. The `price` of a market order is not used. |
 | `EcLimitOrderInvalidPrice` | The limit price is invalid. |
 | `EcMarketOrderCannotBePostOnly` | A market order cannot use the post-only instruction. |
 | `EcPostOnlyWillTakeLiquidity` | A post-only order would take liquidity. |
@@ -208,6 +212,9 @@ The codes below are returned as `RejectReason` values. A code can apply to more 
 4. Do not retry validation, risk, precision, or order-state rejections unchanged. Correct the request first.
 5. Back off and retry only `429`, `500` and `503`. Respect `Retry-After`, and use exponential backoff with jitter.
 6. Before you place an order again after a timeout or a `5xx`, check whether the first one exists. Set your own `order_link_id` on every order, and look it up with `GET /api/v1/order/realtime?sub_account_address=<SUB_ACCOUNT_ADDRESS>&order_link_id=<your id>&open_only=false`.
+   - If you find the order, do not send it again.
+   - An empty result does not prove that the request was lost: the order may have been refused, or not processed yet. Check the `order` topic too, and look again after a moment.
+   - If you do send it again, use the same `order_link_id`. While the first order is open, the second one is refused with `EcDuplicatedClOrdId`. This does not protect you once the first order is filled or cancelled.
 7. After a `202`, or a `PendingFinalOutcome` in a batch, check the order before you act. It is not a success.
 
 <Warning>
