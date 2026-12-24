@@ -70,7 +70,7 @@ If a cancel is refused without a more specific reason, the code is `BAD_REQUEST`
 
 ## Validation errors
 
-The gateway checks these before it accepts a request. All of them are HTTP `400`. In a batch, the same text is in that order's `exit_info` entry, with one exception noted in the table.
+The gateway checks these before it accepts a request. All of them are HTTP `400`. In a batch, an error in one order is in that order's `exit_info` entry, usually with the same text. The table notes the differences.
 
 | Code | Meaning |
 | --- | --- |
@@ -82,7 +82,7 @@ The gateway checks these before it accepts a request. All of them are HTTP `400`
 | `SizeUnderflow`, `SizeOverflow` | The quantity is too small or too large for the market's precision. |
 | `MissingExpireTimeForGtd` | A `GTD` order has no `expire_time`. |
 | `MissingOrderIdOrOrderLinkId` | An amend or cancel has neither `order_id` nor `order_link_id`. In a batch, the `exit_info` text is not this code but a sentence that starts with `Bad request:`. |
-| `BatchSizeExceeded` | More than 20 orders in one batch. |
+| `BatchSizeExceeded` | More than 20 orders in one batch. The whole batch is refused. |
 | `InvalidLeverageFormat` | Leverage is not a whole number. |
 | `InvalidLeverage` | Leverage is outside the market's range. |
 | `InvalidAmount` | The amount is not valid. |
@@ -90,7 +90,7 @@ The gateway checks these before it accepts a request. All of them are HTTP `400`
 | `InvalidAddress` | The address is empty, is not valid hex, or is longer than 32 bytes. |
 | `InvalidIdFormat` | An ID in the path is not a UUID. |
 | `InvalidLimit` | `limit` is 0 or above the maximum. See [page size](/api-reference/conventions#page-size). |
-| `SystemInKillSwitch` | This action is paused for the market or for the whole exchange. Try again later. |
+| `SystemInKillSwitch` | This action is paused for the market or for the whole exchange. Try again later. In a batch, a pause of the whole exchange refuses the whole request with this code. If only one market is paused, the gateway accepts its orders and the matching engine then refuses them with `EcTradingHalted`. Send the batch with `await_outcome: true` to see that in `exit_info`. |
 
 ## Matching-engine rejection codes
 

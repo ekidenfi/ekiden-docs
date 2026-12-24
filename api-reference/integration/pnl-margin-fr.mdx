@@ -37,7 +37,7 @@ Amounts and prices are strings.
 
 Do not add `cum_funding` to the realized PnL fields, and do not subtract fees from them: both are already counted there.
 
-`realized_pnl_cum` and `cum_funding` do not go back to zero when you close a position and open a new one. They can start again from zero after a liquidation or auto-deleveraging closes the whole position.
+`realized_pnl_cum` and `cum_funding` do not go back to zero when you close a position and open a new one. They can start again from zero after the system closes the whole position, for example in a liquidation or auto-deleveraging.
 
 <Warning>
   Positions use American spelling: `unrealized_pnl`. Account balances use British spelling for PnL: `unrealised_pnl` and `realised_pnl_cum`. The wrong spelling reads as a missing field.

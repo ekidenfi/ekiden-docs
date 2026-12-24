@@ -16,7 +16,7 @@ The typical connection flow is:
 2. Authenticate (private endpoint only).
 3. Subscribe to one or more topics.
 4. Receive real-time event updates.
-5. Keep the connection alive using Ping/Pong messages.
+5. Answer the server's ping frames with pong frames. Most WebSocket libraries do this for you; see [heartbeats](/api-reference/conventions#12-websocket-heartbeats).
 
 The following pages explain how to establish a connection, authenticate, and subscribe to topics.
 

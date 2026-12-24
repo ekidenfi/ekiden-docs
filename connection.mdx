@@ -37,6 +37,6 @@ A typical WebSocket session consists of the following steps:
 2. Authenticate (private endpoint only).
 3. Subscribe to one or more topics.
 4. Receive and process real-time events.
-5. Maintain the connection using Ping/Pong messages.
+5. Answer the server's ping frames with pong frames. Most WebSocket libraries do this for you; see [heartbeats](/api-reference/conventions#12-websocket-heartbeats).
 
 Detailed channel definitions, message schemas, and payload formats are available in the [**WebSocket Reference Public**](./api-reference/websockets/public) and [**WebSocket Reference Private**](./api-reference/websockets/private).
