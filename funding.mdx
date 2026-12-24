@@ -55,7 +55,7 @@ The premium is measured only while the order book has both a bid and an ask, the
 
 Nothing is charged for an interval when:
 
-- the order book did not meet these conditions at any point in the interval;
+- the order book never met these conditions during the interval;
 - funding is paused when the interval ends;
 - the market is closed. This applies to markets with trading hours, such as gold.
 
@@ -70,8 +70,8 @@ mark price = index price + smoothed premium of the order book
 ```
 
 - **Index price** comes from price oracles, not from trades on Ekiden.
-- **Smoothed premium** follows the distance between the middle of the order book and the index. It moves more slowly when the book is thin or the spread is wide.
-- **Limits**: the mark price stays within one spread of the best bid and ask, and within 2% of the index price while the index is up to date.
+- **Smoothed premium** follows the distance between the index price and the middle of two prices: the average price at which an order of a set size could be bought, and the average price at which it could be sold. It moves more slowly when the book is thin, has much more size on one side, or has a wide spread. If the book cannot fill that size on both sides near the index price, the premium fades to zero and the mark price returns to the index price.
+- **Limits**: when the book can fill that size on both sides, the mark price is kept between one spread below the best bid and one spread above the best ask. While the index price is up to date, the mark price is then kept within 2% of it. If the two limits conflict, the index limit wins.
 - **Closed markets**: while a market with trading hours is closed, its mark price stays fixed.
 
 ## In the API
