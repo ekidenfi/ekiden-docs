@@ -52,7 +52,7 @@ x-ekiden-limit-reset-ms: 960
 
 Successful responses from the endpoints above carry the three `x-ekiden-*` headers too, so you can slow down before you reach the limit. Some `429` responses to short bursts have only `Retry-After`.
 
-A second `429` code, `TRADING_BACKPRESSURE`, means that the exchange is slowing down orders for your sub-account. It does not depend on your request rate. Wait for `Retry-After` and try again.
+A second `429` code, `TRADING_BACKPRESSURE`, means that the exchange is slowing down orders for your sub-account. It is separate from the limits above. Wait for `Retry-After` and try again.
 
 ## WebSocket limits
 

@@ -90,7 +90,7 @@ curl -H "Authorization: Bearer <jwt>" "${BASE_URL}/api/v1/user/sub-accounts"
 
 An API key is an Ed25519 key pair that you generate. Ekiden stores only the public key.
 
-- **In the app:** open [API Keys](https://app.ekiden.fi/api-keys). The app generates the pair for you and shows the private key as 32 bytes of hex. Save it before you create the API key.
+- **In the app:** open [API Keys](https://app.ekiden.fi/api-keys). The app generates the pair for you. Press **Copy Private Key** and save the key (32 bytes of hex) before you create the API key. The app does not show it, and you cannot get it later.
 - **Over the API:** send your public key with a JWT. An API key cannot create, list or revoke API keys.
 
 ```http

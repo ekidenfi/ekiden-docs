@@ -103,7 +103,7 @@ A GTD order needs `expire_time`: a future Unix time in **milliseconds**, as an i
 }
 ```
 
-When the time comes, the exchange cancels what is left of the order, and its `order_status` becomes `Expired`.
+When the time comes, the exchange cancels what is left of the order, and its `order_status` becomes `Expired`. A conditional order that has not triggered yet ends as `Canceled` instead.
 
 Post-only behavior is controlled separately using the `post_only` boolean field:
 
