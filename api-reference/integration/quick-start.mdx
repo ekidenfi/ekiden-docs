@@ -19,19 +19,23 @@ const ekiden = new EkidenClient(TESTNET);
 
 ## Authenticate
 
+Sign in with your Canton Party ID and the Ed25519 private key that controls it. If you sign in to the app with Google, you do not hold that key: use an [API key](/api-reference/integration/onboarding-auth#2-create-an-api-key) instead.
+
 ```ts
+const party_id = process.env.PARTY_ID!; // <hint>::<fingerprint>
 const privateKey = new Ed25519PrivateKey(process.env.PRIVATE_KEY!);
 const account = Account.fromPrivateKey({ privateKey });
 
 const timestamp_ms = Date.now();
-const nonce = Math.random().toString(36).slice(2);
+const nonce = crypto.randomUUID();
 
-const message = `AUTHORIZE|${timestamp_ms}|${nonce}`;
+const message = `EKIDEN-CANTON-AUTHORIZE|${party_id}|${timestamp_ms}|${nonce}`;
 const signature = account
   .sign(new TextEncoder().encode(message))
   .toString();
 
 const { token } = await ekiden.user.authorize({
+  party_id,
   public_key: account.publicKey.toString(),
   timestamp_ms,
   nonce,
