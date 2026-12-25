@@ -14,6 +14,41 @@ title: "Orders"
 - **Cancel Batch Orders**: `POST /api/v1/order/cancel-batch`
 - **Cancel All Orders**: `POST /api/v1/order/cancel-all`
 
+### Place an order
+
+```http
+POST /api/v1/order/place
+```
+
+```json
+{
+  "sub_account_address": "0x...",
+  "order_link_id": "mm-1-000123",
+  "symbol": "BTC-USDCx",
+  "side": "Buy",
+  "order_type": "Limit",
+  "qty": "0.01",
+  "price": "68000",
+  "margin_mode": "Cross",
+  "time_in_force": "GTC",
+  "post_only": true,
+  "reduce_only": false
+}
+```
+
+`sub_account_address`, `symbol`, `side`, `order_type`, `qty`, `price`, `margin_mode` and `time_in_force` are required. `qty` and `price` are strings. `order_link_id` is your own ID for the order; use a new one for each order.
+
+Response:
+
+```json
+{
+  "order_id": "<order_id>",
+  "order_link_id": "mm-1-000123"
+}
+```
+
+This means that the request was accepted, not that the order is on the book. See [Order results](#order-results).
+
 ### Order types and Time-in-Force
 
 This section describes all supported order types for entries and how Time-in-Force (TIF) affects execution. Entry orders support two base types; conditional entries and bracket exits extend these with triggers.
@@ -23,14 +58,16 @@ This section describes all supported order types for entries and how Time-in-For
 - Market
   - `order_type: "Market"`
   - Executes immediately against the order book at the best available prices.
-  - Any unfilled remainder does not rest on the book; pair with `time_in_force: "IOC"` or `"FOK"` to enforce stricter behavior explicitly.
+  - Set `time_in_force` to `"IOC"` or `"FOK"`. Other values are rejected with `EcMarketOrderNoSupportTif`.
+  - Set `price` to `"0"`. The field is required, but a market order does not use it.
+  - It fills only within a small distance of the best price. The default is `default_slippage_tolerance` in `GET /api/v1/market/instruments-info`; `{ "percent": 0.05 }` means 0.05%.
+  - To change the distance for one order, set `slippage_tolerance`, for example `{ "percent": 0.5 }` for 0.5%. The market's own price limits still apply.
+  - With `"IOC"`, what cannot fill within the distance is cancelled, so an order that closes a position can fill only in part. With `"FOK"`, the whole order is rejected. Nothing rests on the book.
 - Limit
   - `order_type: "Limit"`
   - Executes up to the specified `price`; any unfilled remainder can rest on the book depending on TIF.
   - Common pairings: `time_in_force: "GTC"` to rest, `"IOC"` to cancel any remainder, or `"FOK"` to require full fill.
   - If the order should only add liquidity, set `post_only: true`; the order is rejected if it would execute immediately. Set `post_only: false` if post-only behavior is not required.
-
-Recommended: set `time_in_force` explicitly for clarity rather than relying on implicit defaults.
 
 #### Time-in-Force
 
@@ -44,7 +81,29 @@ Provide `time_in_force` using one of the supported values:
 - `"GTC"`
 - `"IOC"`
 - `"FOK"`
-- `{ "GTD": <timestamp> }`
+- `{ "GTD": <timestamp> }`, together with `expire_time`
+
+##### Good-Till-Date
+
+A GTD order needs `expire_time`: a future Unix time in **milliseconds**, as an integer. Send an integer, not a date string. Without it, the order is refused with `400` `MissingExpireTimeForGtd`.
+
+`expire_time` sets the expiry. The number inside `GTD` is required by the format but not used, so put the same value there.
+
+```json
+{
+  "sub_account_address": "0x...",
+  "symbol": "BTC-USDCx",
+  "side": "Buy",
+  "order_type": "Limit",
+  "qty": "0.01",
+  "price": "68000",
+  "margin_mode": "Cross",
+  "time_in_force": { "GTD": 1731545400000 },
+  "expire_time": 1731545400000
+}
+```
+
+When the time comes, the exchange cancels what is left of the order, and its `order_status` becomes `Expired`. A conditional order that has not triggered yet ends as `Canceled` instead.
 
 Post-only behavior is controlled separately using the `post_only` boolean field:
 
@@ -67,11 +126,116 @@ The `trigger` object includes:
   - `order_type: "Limit"` \+ `trigger` \+  `price`
   - Activates when the selected price source reaches the specified `trigger_price` in the specified `trigger_direction`; places a limit order at `price` on activation.
 
-#### Order placement results and status updates
+#### Self-match prevention
 
-A successful REST response indicates that the request was accepted, not that the order has been executed. Track subsequent order status changes through the private WebSocket `order` topic.
+An order does not trade against another order of the same sub-account. `smp_type` on the incoming order decides what happens when the two would match:
 
-Batch order placement returns per-request result information in `exit_info`, including `Success` or `Error`, together with order identifiers in `result`.
+| `smp_type` | Effect |
+| --- | --- |
+| `CancelMaker` (default) | The resting order is cancelled and the incoming order continues |
+| `CancelTaker` | The incoming order stops and the resting order stays |
+| `CancelBoth` | Both orders are cancelled |
+
+A resting order cancelled this way has `cancel_type: "CancelBySmp"`.
+
+### Order results
+
+HTTP `200` on `/order/place` and `/order/amend` means that the request was accepted. Matching happens after that.
+
+**Placed orders.** Watch the private WebSocket `order` topic. A rejected order has `order_status: "Rejected"` and a `reject_reason` such as `EcInsufficientFunds`.
+
+Most rejections (funds, reduce-only, price, size) happen before the order reaches the book. You can find them in three places:
+
+- the event on the `order` topic
+- `exit_info`, if you sent the order in a [batch](#batches) with `await_outcome: true`
+- `GET /api/v1/order/history` with `order_status=Rejected`, after a short delay
+
+`GET /api/v1/order/realtime` does not list these orders. It shows open orders and, with `open_only=false`, recently closed ones. Those include orders that the book itself rejected, such as a FOK order that cannot fill.
+
+A post-only order that would trade at once is normally refused before it reaches the book, with `EcPostOnlyWillTakeLiquidity`. Look for it in the three places above, not in `/order/realtime`.
+
+**Amended orders.** `qty` and `price` are both required, as strings. `qty` is the new total size of the order, including what is already filled. To get the reason of a refusal in the response, use `/order/amend-batch` with `await_outcome: true` and name the order by `order_id`.
+
+If an amend is refused, the `order` topic can send this order with `order_status: "Rejected"` and `leaves_qty: "0"` although it is still open with its old price and size. The order history can show the same. Read the order from `GET /api/v1/order/realtime` before you treat it as closed.
+
+**Cancelled orders.** `/order/cancel` waits up to 3 seconds for the result:
+
+```mermaid
+flowchart TD
+  A["POST /api/v1/order/cancel"] --> B{"HTTP status"}
+  B -->|"200"| C["Cancelled"]
+  B -->|"202"| D["Not confirmed yet. This is not a success. Check the order"]
+  B -->|"400 EcOrderNotExist"| E["No such open order"]
+  B -->|"400 EcTooLateToCancel"| F["Already filled or cancelled"]
+```
+
+`/order/cancel-all` does not wait. HTTP `200` means that the request was accepted, so confirm on the `order` topic. Leave out `symbol` to cancel on every market.
+
+### Batches
+
+`/order/place-batch`, `/order/amend-batch` and `/order/cancel-batch` take up to 20 orders in `request`. Each order counts toward your [rate limit](/api-reference/rate-limits); on the default limit, send 10 or fewer at a time.
+
+Set `await_outcome` to `true` to wait up to 3 seconds for the final result of each order:
+
+```json
+{
+  "request": [
+    {
+      "sub_account_address": "0x...",
+      "order_link_id": "bid-1",
+      "symbol": "BTC-USDCx",
+      "side": "Buy",
+      "order_type": "Limit",
+      "qty": "0.01",
+      "price": "68000",
+      "margin_mode": "Cross",
+      "time_in_force": "GTC"
+    },
+    {
+      "sub_account_address": "0x...",
+      "order_link_id": "ask-1",
+      "symbol": "BTC-USDCx",
+      "side": "Sell",
+      "order_type": "Limit",
+      "qty": "500",
+      "price": "68100",
+      "margin_mode": "Cross",
+      "time_in_force": "GTC"
+    }
+  ],
+  "await_outcome": true
+}
+```
+
+The HTTP status is `200` even if some orders fail. Read `exit_info`, which has one entry per order, in the order you sent them:
+
+```json
+{
+  "result": [
+    { "order_id": "<order_id>", "order_link_id": "bid-1" }
+  ],
+  "exit_info": [
+    { "Success": { "code": 200, "msg": "FinalPlaceAccepted" } },
+    { "Error": { "code": 400, "msg": "EcInsufficientFunds" } }
+  ],
+  "time": 1731541800000
+}
+```
+
+| Entry in `exit_info` | Meaning |
+| --- | --- |
+| `Success` with `code` 200 | With `await_outcome: true`: done. Without it: only accepted (`msg` is `Accepted`) |
+| `Success` with `code` 202 | `PendingFinalOutcome`: no result within 3 seconds. Not a success; check the order |
+| `Error` | Refused. `msg` is the rejection or validation code, or a description |
+
+- `result` lists only the successful orders, so its positions differ from your request. Match by `order_link_id`.
+- "Done" for a placed order means that the exchange took it. Fills arrive on the `execution` topic.
+- In an amend batch with `await_outcome: true`, name each order by `order_id`, which `/order/place` returns. If you send only `order_link_id`, a successful amend of an order with no fills yet is reported as `PendingFinalOutcome` after 3 seconds.
+- In an amend batch, one order can stop the others of the same market and sub-account:
+  - If one amend fails a size, price or reduce-only check, none of them is amended, and all get the same error.
+  - If one order appears twice, none of them is amended (`EcCancelReplaceOrder`). Name each order once.
+
+See [API Error Codes](/api-reference/errors) for all codes.
 
 ### Triggers and TP/SL
 

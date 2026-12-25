@@ -12,17 +12,27 @@ To ensure that the order does not increase exposure, set:
 }
 ```
 
-A reduce-only order will only decrease or close an existing position. If the order would increase the position size, it is rejected.
+A reduce-only order will only decrease or close an existing position. It is rejected in these cases:
+
+| `reject_reason` | Cause |
+| --- | --- |
+| `EcReduceOnlyNoPosition` | There is no open position on this market. |
+| `EcReduceOnlyWouldIncreasePosition` | The order is on the same side as the position. |
+| `EcReduceOnlyExceedsPosition` | This order plus your other open reduce-only orders is larger than the position. |
+
+The rejection arrives on the private `order` topic, not in the HTTP response. See [Order results](/api-reference/integration/orders#order-results).
 
 ## Position Fields
 
 Useful position fields include:
 
 - `margin_mode` — Cross or Isolated margin mode.
-- `initial_margin` — Initial margin allocated to the position.
-- `maintenance_margin` — Maintenance margin requirement.
+- `size` — Position size, always positive.
+- `side` — `Buy` for a long position, `Sell` for a short one.
+- `position_im` — Initial margin of the position.
+- `position_mm` — Maintenance margin of the position.
 - `leverage` — Position leverage.
 - `liq_price` — Estimated liquidation price.
 - `updated_time` — Last position update time (Unix timestamp in milliseconds).
 
-See also: **PnL, Margin & Funding**.
+See also: [PnL, Margin & Funding](/api-reference/integration/pnl-margin-fr).

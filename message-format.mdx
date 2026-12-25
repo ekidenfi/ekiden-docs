@@ -19,14 +19,14 @@ The optional `req_id` field can be used to correlate client requests with their 
 | `auth_api_key` | Authenticate using an API key |
 | `subscribe` | Subscribe to one or more topics |
 | `unsubscribe` | Unsubscribe from one or more topics |
-| `ping` | Keep the connection alive and measure round-trip latency |
+| `ping` | Measure round-trip latency. It does not keep the connection alive; see [heartbeats](/api-reference/conventions#12-websocket-heartbeats) |
 
 Example:
 
 ```json
 {
   "op": "subscribe",
-  "args": ["ticker.BTC-USDCx"],
+  "args": ["ticker.BTC-USDCX"],
   "req_id": "2"
 }
 ```
@@ -54,9 +54,44 @@ All streaming updates are delivered using the following envelope:
 {
   "op": "event",
   "server_ts_ms": 1700000000000,
-  "topic": "ticker.BTC-USDCx",
+  "topic": "ticker.BTC-USDCX",
   "data": {}
 }
 ```
 
-Order book events may also include a type field (snapshot vs delta). See the **Public WebSocket Reference** and **Private WebSocket Reference** for complete message schemas and payload definitions.
+`topic` is always in capitals. Order book events also have a `type` field, `snapshot` or `delta`; see [Follow the order book](/topics#follow-the-order-book).
+
+---
+
+## Errors
+
+```json
+{
+  "op": "error",
+  "message": "AUTH_REQUIRED_FOR_TOPIC: order",
+  "req_id": "2"
+}
+```
+
+An error does not close the connection, except `BLOCKED`.
+
+| `message` starts with | Cause |
+| --- | --- |
+| `INVALID_REQUEST` | The message is not valid JSON, has an unknown `op`, or has a topic that cannot be read. `req_id` is `null`. |
+| `TOO_MANY_TOPICS_IN_REQUEST` | Too many topics in one `subscribe` message. |
+| `TOO_MANY_SUBSCRIPTIONS` | Too many topics on this connection. |
+| `RATE_LIMIT_EXCEEDED` | Too many `subscribe` messages in the last minute. |
+| `AUTH_REQUIRED_FOR_TOPIC` | You asked for a private topic before you authenticated. |
+| `INVALID_TOPIC_FOR_PUBLIC_WS` | Private topics are only on `/ws/private`. |
+| `AUTH_NOT_SUPPORTED_ON_PUBLIC_WS` | Authenticate on `/ws/private`, not on `/ws/public`. |
+| `ALREADY_AUTHENTICATED` | This connection is already authenticated. |
+| `BLOCKED` | Your account or API key is blocked. The server closes the connection. `req_id` is `null`. |
+| `account_balance snapshot unavailable` | The balances could not be read, so `account_balance` is not subscribed. Subscribe to it again. |
+
+The three limit errors include the limit in force. See [Rate Limits](/api-reference/rate-limits#websocket-limits).
+
+A failed sign-in is not an `error`. It is an `auth` message with `"success": false` and a reason in `message`.
+
+---
+
+See the **Public WebSocket Reference** and **Private WebSocket Reference** for complete message schemas and payload definitions.

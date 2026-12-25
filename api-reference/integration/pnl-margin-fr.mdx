@@ -9,21 +9,39 @@ This page describes the margin- and funding-related fields returned by the posit
 Position information is available through:
 
 ```http
-GET /api/v1/position/list
+GET /api/v1/position/list?sub_account_address=<SUB_ACCOUNT_ADDRESS>
 ```
 
-The response includes commonly used margin and risk fields such as:
+`sub_account_address` is required. Each entry in `list` includes:
 
-- `entry_price`
-- `mark_price`
-- `unrealised_pnl`
-- `realised_pnl`
-- `margin_mode`
-- `initial_margin`
-- `maintenance_margin`
-- `leverage`
-- `liq_price`
-- `funding`
+| Field | Meaning |
+| --- | --- |
+| `side` | `Buy` for a long position, `Sell` for a short one |
+| `size` | Position size, always positive |
+| `avg_price` | Average entry price |
+| `mark_price` | Mark price |
+| `position_value` | Position size times the average entry price, not the mark price |
+| `unrealized_pnl` | Profit or loss from the price move between `avg_price` and the mark price. Trading fees and funding are not included |
+| `realized_pnl_cur` | Realized PnL since this position was last opened, after trading fees and including settled funding |
+| `realized_pnl_cum` | Sum of all earlier `realized_pnl_cur` values and the current one |
+| `unrealized_funding` | Funding not settled yet. Positive: you receive |
+| `cum_funding` | Funding settled on this market so far, including earlier positions. Positive: you received |
+| `margin_mode` | `Cross` or `Isolated` |
+| `leverage` | Position leverage |
+| `position_im`, `position_mm` | Initial and maintenance margin, calculated at the mark price |
+| `position_im_by_mp`, `position_mm_by_mp` | The same values as `position_im` and `position_mm` |
+| `liq_price` | Estimated liquidation price |
+| `bust_price` | Bankruptcy price |
+
+Amounts and prices are strings.
+
+Do not add `cum_funding` to the realized PnL fields, and do not subtract fees from them: both are already counted there.
+
+`realized_pnl_cum` and `cum_funding` do not go back to zero when you close a position and open a new one. They can start again from zero after the system closes the whole position, for example in a liquidation or auto-deleveraging.
+
+<Warning>
+  Positions use American spelling: `unrealized_pnl`. Account balances use British spelling for PnL: `unrealised_pnl` and `realised_pnl_cum`. The wrong spelling reads as a missing field.
+</Warning>
 
 ---
 
@@ -45,10 +63,11 @@ The current margin mode is returned in the `margin_mode` field.
 
 Position responses include the following risk-related fields:
 
-- `initial_margin`
-- `maintenance_margin`
+- `position_im`: initial margin
+- `position_mm`: maintenance margin
 - `leverage`
 - `liq_price`
+- `bust_price`
 
 These values are calculated by the trading engine and returned for informational purposes.
 
@@ -58,7 +77,7 @@ These values are calculated by the trading engine and returned for informational
 
 Funding-related information is available through:
 
-- Position responses (`funding`)
+- Position responses: `unrealized_funding` (not settled yet) and `cum_funding` (settled)
 - Funding Rate History:
 
 ```http

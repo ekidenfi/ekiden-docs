@@ -25,7 +25,7 @@ info:
     | 2 | **Private only:** authenticate (JWT or API key) |
     | 3 | Send `subscribe` with topic list |
     | 4 | Handle `subscribed`, then stream `event` messages |
-    | 5 | Use `unsubscribe` to stop topics; `ping` / `pong` for keepalive |
+    | 5 | Use `unsubscribe` to stop topics; `ping` / `pong` to measure latency |
 
     ## Authentication (private channel)
 
@@ -114,7 +114,7 @@ info:
     | `auth_api_key` | API key authentication |
     | `subscribe` | Start topic streams |
     | `unsubscribe` | Stop topic streams |
-    | `ping` | Keepalive / RTT (`ts` echoed in `pong`) |
+    | `ping` | Round-trip latency (`ts` echoed in `pong`). Does not keep the connection alive |
 
     ```json
     {"op":"subscribe","args":["ticker.BTC-USDC"],"req_id":"2"}
@@ -264,7 +264,7 @@ components:
         type: object
     PingRequest:
       title: Ping
-      description: Keepalive probe. Server echoes `ts` in `pong`.
+      description: Latency probe. Server echoes `ts` in `pong`. Does not keep the connection alive.
       payload:
         properties:
           op:
@@ -1177,6 +1177,7 @@ components:
           description: Symbol name
           type: string
         seq:
+          description: Sequence number of this book update. Use `u` to order events.
           format: uint64
           minimum: 0
           type: integer
@@ -1185,7 +1186,9 @@ components:
           format: int64
           type: integer
         u:
-          description: Update ID, is always in sequence
+          description: >-
+            Update number of this topic. Ignore a delta whose number is lower than the last one you
+            applied. Gaps are normal: no event is sent when nothing changed at this depth.
           format: uint64
           minimum: 0
           type: integer

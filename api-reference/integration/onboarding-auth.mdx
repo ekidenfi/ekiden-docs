@@ -1,37 +1,71 @@
 ---
 title: "API Authentication"
+description: "Sign in with a Canton party, create an API key, and sign REST and WebSocket requests."
 ---
 
-This guide explains how to authenticate with the Ekiden API using either a JWT or an API key.
+Use an **API key** for bots and servers. You need a login token (JWT) once, to create the key. If you use the app, the app does that step for you.
 
-## 1. Obtain a JWT
+```mermaid
+flowchart TD
+  A{"Do you hold the key of your Canton party?"}
+  A -->|"Yes"| B["Sign the login message"]
+  B --> C["POST /api/v1/authorize returns a JWT"]
+  C --> D["POST /api/v1/user/api-keys registers your API key"]
+  A -->|"No, I sign in with Google"| E["Create the key in the app, on the API Keys page"]
+  D --> F["Sign requests with the API key"]
+  E --> F
+```
 
-Request a JWT access token from the authorization endpoint.
+Your account must exist first. Sign in to the [Ekiden app](https://app.ekiden.fi) once; see [Getting Started](/getting-started).
+
+## Base URLs
+
+| API Version | Environment | Base URL | Private WebSocket |
+| --- | --- | --- | --- |
+| V1 (Single-Collateral) | Mainnet | `https://api.ekiden.fi` | `wss://api.ekiden.fi/ws/private` |
+| V1 (Single-Collateral) | Testnet | `https://api.testnet.ekiden.fi` | `wss://api.testnet.ekiden.fi/ws/private` |
+| V2 (Multi-Collateral) | Mainnet | `https://api.dev.ekiden.fi` | `wss://api.dev.ekiden.fi/ws/private` |
+
+Tokens and API keys belong to one environment. They do not work in another.
+
+---
+
+## 1. Get a JWT
+
+Sign this exact text with the Ed25519 key that controls your party:
+
+```text
+EKIDEN-CANTON-AUTHORIZE|{party_id}|{timestamp_ms}|{nonce}
+```
+
+With the Ekiden Wallet, pass the text to `signMessage`; see [dApp integration](/wallet/dapp-integration).
+
+Then send the same values, with the signature:
 
 ```http
 POST /api/v1/authorize
 Content-Type: application/json
 ```
 
-Example request:
-
 ```json
 {
-   "public_key": "<Canton Party ID>",
-  "signature": "",
+  "party_id": "example::12205822a4a1eae801223c158e256fef229d956e3911284b9c3a7956200f61787ca6",
+  "public_key": "0xea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+  "signature": "0xa6e01cfce45d4d8aaf90377a81f55268436d668ff052d83c5f5869e4415a90fe6641245673cc438c3b57e905f73b1c15f69f21bcd9dbee70f3ad9609d5bc700f",
   "timestamp_ms": 1731541800000,
-  "nonce": "random-unique-string"
+  "nonce": "login-1"
 }
 ```
 
-Where:
+| Field | Rule |
+| --- | --- |
+| `party_id` | Your Canton Party ID, `<hint>::<fingerprint>`. |
+| `public_key` | The 32-byte Ed25519 key whose fingerprint is the part after `::`. Hex (`0x` optional) or base64. |
+| `signature` | The 64-byte signature of the text above. Hex (`0x` optional) or base64. |
+| `timestamp_ms` | Current Unix time in milliseconds, within 60 seconds of server time. |
+| `nonce` | A random string. Use each one once. |
 
-- `public_key` – Your Canton Party ID.
-- `signature` – "".
-- `timestamp_ms` – Current Unix timestamp in milliseconds.
-- `nonce` – A unique random string.
-
-Example response:
+Response:
 
 ```json
 {
@@ -40,45 +74,170 @@ Example response:
 }
 ```
 
----
+The token is valid for **7 days**. After that, sign in again. Send it as a Bearer token:
 
-## 2. API Key Authentication
+```bash
+curl -H "Authorization: Bearer <jwt>" "${BASE_URL}/api/v1/user/sub-accounts"
+```
 
-For server-to-server integrations, you can authenticate requests directly using an API key.
-
-Required headers:
-
-- `X-API-KEY` – Your API public key.
-- `X-SIGNATURE` – Ed25519 signature of `EKIDEN_API|{method}|{uri}|{timestamp_ms}|{nonce}`.
-- `X-TIMESTAMP-MS` – Current Unix timestamp in milliseconds.
-- `X-NONCE` – A unique random string.
+<Note>
+  The Ekiden app signs Google users in with an OIDC `id_token` instead of a party signature. In that mode `id_token` replaces `party_id`; `public_key` and `signature` must still be in the body, and `signature` can be `""`. For your own integration, create an API key in the app.
+</Note>
 
 ---
 
-## 3. Authenticate REST Requests
+## 2. Create an API key
 
-Include the JWT as a Bearer token in the `Authorization` header.
+An API key is an Ed25519 key pair that you generate. Ekiden stores only the public key.
+
+- **In the app:** open [API Keys](https://app.ekiden.fi/api-keys). The app generates the pair for you. Press **Copy Private Key** and save the key (32 bytes of hex) before you create the API key. The app does not show it, and you cannot get it later.
+- **Over the API:** send your public key with a JWT. An API key cannot create, list or revoke API keys.
 
 ```http
-GET /api/v1/user/sub-accounts
+POST /api/v1/user/api-keys
 Authorization: Bearer <jwt>
+Content-Type: application/json
+```
+
+```json
+{
+  "name": "mm-bot-1",
+  "public_key": "0xea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+  "scopes": ["read", "trade"],
+  "expires_at": 1763077800
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `name` | Up to 50 characters. |
+| `public_key` | 32-byte Ed25519 public key in hex. |
+| `scopes` | At least one of the scopes below, without repeats. |
+| `expires_at` | Optional. Unix time in **seconds**, not milliseconds. Leave it out for a key that does not expire. |
+
+| Scope | Allows |
+| --- | --- |
+| `read` | Balances, orders, positions, executions and sub-accounts |
+| `trade` | Place, amend and cancel orders; set leverage and trading stops |
+| `withdraw` | Accepted, but no public endpoint uses it now. Leave it out. |
+
+Response:
+
+```json
+{
+  "id": "<key_id>",
+  "public_key": "0xea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+  "scopes": ["read", "trade"],
+  "created_at": 1731541800,
+  "expires_at": 1763077800
+}
+```
+
+List your keys with `GET /api/v1/user/api-keys`. Revoke one with `DELETE /api/v1/user/api-keys/{id}`.
+
+---
+
+## 3. Sign REST requests
+
+Sign this text with the API private key:
+
+```text
+EKIDEN_API|{method}|{path_and_query}|{timestamp_ms}|{nonce}
+```
+
+<Warning>
+  Leave `/api/v1` out of the signed path. You call `/api/v1/order/place`, but you sign `/order/place`. If you sign the full path, the answer is `401` "Invalid API key signature".
+</Warning>
+
+Send four headers:
+
+| Header | Value |
+| --- | --- |
+| `X-API-KEY` | The public key, written exactly as you registered it, including `0x` and letter case |
+| `X-SIGNATURE` | The Ed25519 signature in hex (`0x` optional) |
+| `X-TIMESTAMP-MS` | The `timestamp_ms` you signed, within 30 seconds of server time |
+| `X-NONCE` | The `nonce` you signed. Use each one once per key |
+
+`{method}` is in capitals. `{path_and_query}` includes the query string, exactly as you send it: same order, same encoding.
+
+### Check your signer
+
+These values come from a public test key, whose 32-byte private seed is the byte `0x07` repeated 32 times. Never use it for a real account. Ed25519 always gives the same signature for the same text, so your code must produce exactly these.
+
+`POST /api/v1/order/place`:
+
+```text
+Text:      EKIDEN_API|POST|/order/place|1731541800000|nonce-1
+Signature: 0x64386b3896cb281565dea75f581d9e7a9f820d726daec8b0419f8ca799bdf6a8db70cde541cf8a2de6c71b8147607c9acc924321ff352ddcd1149b0e04571800
+```
+
+`GET /api/v1/position/list` with a query string:
+
+```text
+Text:      EKIDEN_API|GET|/position/list?sub_account_address=0x0000000000000000000000000000000000000000000000000000000000000001&symbol=BTC-USDCx|1731541800000|nonce-2
+Signature: 0x26f49bec3e8bff7346cba58659344a54c8c3437ae4420ed4f706bc9eccbe0a297b7992e775ed38614f77a752ebbdbe942fe33004bfebd2acc947350defc8bb06
+```
+
+The login body in step 1 uses the same test key.
+
+### Example (Node.js)
+
+This script needs Node.js 18 or later and no packages. It lists your sub-accounts, so the key needs the `read` scope.
+
+```js
+import { createPrivateKey, randomUUID, sign } from "node:crypto";
+
+const BASE_URL = process.env.BASE_URL; // for example https://api.ekiden.fi
+const API_KEY = process.env.API_KEY; // the public key, as registered
+const SEED = Buffer.from(process.env.API_PRIVATE_KEY.replace(/^0x/, ""), "hex"); // 32 bytes
+
+const privateKey = createPrivateKey({
+  key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), SEED]),
+  format: "der",
+  type: "pkcs8",
+});
+
+async function request(method, pathAndQuery, body) {
+  const timestamp = Date.now();
+  const nonce = randomUUID();
+  const text = `EKIDEN_API|${method}|${pathAndQuery}|${timestamp}|${nonce}`;
+  const response = await fetch(`${BASE_URL}/api/v1${pathAndQuery}`, {
+    method,
+    headers: {
+      "X-API-KEY": API_KEY,
+      "X-SIGNATURE": sign(null, Buffer.from(text), privateKey).toString("hex"),
+      "X-TIMESTAMP-MS": String(timestamp),
+      "X-NONCE": nonce,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: response.status, body: await response.text() };
+}
+
+console.log(await request("GET", "/user/sub-accounts"));
 ```
 
 ---
 
-## 4. Authenticate a Private WebSocket Connection
+## 4. Sign in to the private WebSocket
 
-Connect to the private WebSocket endpoint for your API version and environment:
+Connect to `/ws/private`, authenticate, then subscribe. You need one of these two messages, not both.
 
-| API Version | Environment | Private WebSocket |
-| --- | --- | --- |
-| V1 (Single-Collateral) | Mainnet | `wss://api.ekiden.fi/ws/private` |
-| V1 (Single-Collateral) | Testnet | `wss://api.testnet.ekiden.fi/ws/private` |
-| V2 (Multi-Collateral) | Mainnet | `wss://api.dev.ekiden.fi/ws/private` |
+With an API key, sign `EKIDEN_WS|AUTH|{timestamp_ms}|{nonce}`. The 30-second window and the one-time nonce apply here too.
 
-Authenticate immediately after connecting.
+```json
+{
+  "op": "auth_api_key",
+  "api_key": "0xea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+  "signature": "0x1aa6b53676ac05533d8d6cc20344b4a932b25d676badb94884de4b914859200ab2d6e78c9c2b75af075be9d8268bcf99e1789b5514ac935bdc2546b2fdbaf808",
+  "timestamp_ms": 1731541800000,
+  "nonce": "nonce-3",
+  "req_id": "auth-1"
+}
+```
 
-Client → Server
+With a JWT:
 
 ```json
 {
@@ -88,88 +247,44 @@ Client → Server
 }
 ```
 
-Server → Client
+Both get the same answer:
 
 ```json
 {
   "op": "auth",
   "success": true,
   "user_id": "<user_id>",
+  "message": null,
   "req_id": "auth-1"
 }
 ```
 
-After successful authentication, subscribe to private topics.
+If `success` is `false`, `message` says why. After success, subscribe to private topics:
 
 ```json
 {
   "op": "subscribe",
-  "args": [
-    "order",
-    "position",
-    "execution",
-    "account_balance"
-  ],
+  "args": ["order", "position", "execution", "account_balance"],
   "req_id": "sub-1"
 }
 ```
 
-Public topics such as:
-
-- `orderbook.1.BTC-USDCx`
-- `trade.BTC-USDCx`
-- `ticker.BTC-USDCx`
-
-are available on `/ws/public` without authentication.
-
----
-
-## Timestamp and Nonce Requirements
-
-- `timestamp_ms` must represent the current Unix time in milliseconds.
-- Each authorization request must use a unique `nonce`.
-- Requests with expired timestamps or reused nonces may be rejected.
-
----
-## Example (curl)
-
-Select the base URL for your API version and environment:
-
-| API Version | Environment | Base URL |
-| --- | --- | --- |
-| V1 (Single-Collateral) | Mainnet | `https://api.ekiden.fi` |
-| V1 (Single-Collateral) | Testnet | `https://api.testnet.ekiden.fi` |
-| V2 (Multi-Collateral) | Mainnet | `https://api.dev.ekiden.fi` |
-
-Set `BASE_URL` to the appropriate URL before running the requests.
-
-Request a JWT:
-
-```bash
-curl -X POST "${BASE_URL}/api/v1/authorize" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "public_key": "<public_key>",
-    "signature": "<signature>",
-    "timestamp_ms": 1731541800000,
-    "nonce": "random-unique-string"
-  }'
-```
-
-Call a private endpoint:
-
-```bash
-curl \
-  -H "Authorization: Bearer <jwt>" \
-  "${BASE_URL}/api/v1/user/sub-accounts"
-```
+Public topics such as `ticker.BTC-USDCX` need no sign-in on `/ws/public`. See [Topics](/topics).
 
 ---
 
 ## Troubleshooting
 
-| Problem | Possible cause |
+| Status and message | Cause |
 | --- | --- |
-| `400 Bad Request` | Invalid request payload, expired `timestamp_ms`, or invalid `nonce`. |
-| `401 Unauthorized` | Missing, expired, or invalid JWT. |
-| WebSocket authentication failed | Authenticate before subscribing to private topics on `/ws/private`. |
+| `400` "Canton authorize requires party_id + signature or id_token" | The login body has no `party_id`. |
+| `400` "Unknown Canton root address" | The party has no Ekiden account yet. Sign in to the app once. |
+| `401`, code `TIMESTAMP_OUTSIDE_ALLOWED_WINDOW` | Your clock is off by more than 60 seconds (login) or 30 seconds (API key). |
+| `401` "Nonce already used" | Send a new nonce with every request, including retries. |
+| `401` "public_key does not control party_id" | The key is not the one behind the party's fingerprint. |
+| `401` "Signature does not match the expected challenge" | The signed text differs from `EKIDEN-CANTON-AUTHORIZE\|party\|timestamp\|nonce`. |
+| `401` "Invalid API key signature" | Usually the signed path includes `/api/v1`, or the query string differs from the one sent. |
+| `401` "Invalid API key" | The key is not registered in this environment, was revoked, or is written differently from the registered one. |
+| `401` "API key expired" or "JWT expired" | Create a new key, or sign in again. |
+| `403`, code `FORBIDDEN` | The key does not have the scope, or you called `/user/api-keys` with an API key. |
+| WebSocket error `AUTH_REQUIRED_FOR_TOPIC` | Authenticate before you subscribe to private topics. |

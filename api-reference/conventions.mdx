@@ -21,8 +21,8 @@ Ekiden provides separate base URLs for each environment:
 
 We use URI-based versioning:
 
-- **Format**: `/v1/`
-- **Example**: `GET /v1/market/tickers`
+- **Format**: `/api/v1/`
+- **Example**: `GET /api/v1/market/tickers`
 
 Backward-incompatible changes will trigger a new version (e.g., `/v2/`).
 
@@ -54,11 +54,15 @@ Endpoints:
 
 Messages use an `op` field with snake\_case values. Optional `req_id` lets you correlate requests/responses.
 
+<Warning>
+  Write topic symbols in **capitals**: `ticker.BTC-USDCX`. REST uses the market's own spelling, `BTC-USDCx`. One wrong topic makes the server refuse the whole `subscribe` message.
+</Warning>
+
 ### Topics
 
 #### Public topics (market data)
 
-- `orderbook.<depth>.<symbol>` (e.g. `orderbook.10.BTC-USDCx`) — order book snapshots and deltas
+- `orderbook.<depth>.<symbol>` (e.g. `orderbook.10.BTC-USDCX`) — order book snapshots and deltas. Depth is `10`, `50` or `200`
 - `trade.<symbol>` — public trade feed
 - `ticker.<symbol>` — 24h ticker updates
 - `kline.<interval>.<symbol>` — candlestick updates
@@ -82,7 +86,7 @@ Client → Server
 ```json
 {
   "op": "subscribe",
-  "args": ["orderbook.1.BTC-USDCx", "ticker.BTC-USDCx"],
+  "args": ["orderbook.10.BTC-USDCX", "ticker.BTC-USDCX"],
   "req_id": "optional-id"
 }
 ```
@@ -92,7 +96,7 @@ Server → Client
 ```json
 {
   "op": "subscribed",
-  "args": ["orderbook.1.BTC-USDCx", "ticker.BTC-USDCx"],
+  "args": ["orderbook.10.BTC-USDCX", "ticker.BTC-USDCX"],
   "req_id": "optional-id"
 }
 ```
@@ -104,7 +108,7 @@ Client → Server
 ```json
 {
   "op": "unsubscribe",
-  "args": ["orderbook.1.BTC-USDCx"]
+  "args": ["orderbook.10.BTC-USDCX"]
 }
 ```
 
@@ -113,7 +117,8 @@ Server → Client
 ```json
 {
   "op": "unsubscribed",
-  "args": ["orderbook.1.BTC-USDCx"]
+  "args": ["orderbook.10.BTC-USDCX"],
+  "req_id": null
 }
 ```
 
@@ -122,11 +127,13 @@ Server → Client
 ```json
 {
   "op": "event",
-  "topic": "ticker.BTC-USDCx",
+  "topic": "ticker.BTC-USDCX",
   "server_ts_ms": 1731541800000,
   "data": { /* event payload */ }
 }
 ```
+
+`topic` is always in capitals. The symbol inside `data` keeps the market's own spelling. See [Topics](/topics) for how to follow the order book.
 
 ## Authenticate (private WebSocket only)
 
@@ -153,6 +160,7 @@ Server → Client
   "op": "auth",
   "success": true,
   "user_id": "<user_id>",
+  "message": null,
   "req_id": "optional-id"
 }
 ```
@@ -174,32 +182,28 @@ Client → Server
 }
 ```
 
-The `signature` must be an Ed25519 signature of:
+The `signature` must be an Ed25519 signature, in hex, of:
 
 `EKIDEN_WS|AUTH|{timestamp_ms}|{nonce}`
+
+`timestamp_ms` must be within 30 seconds of server time. Use each `nonce` once per key.
 
 ---
 
 ## 5. Authentication (REST)
 
-Private REST and private WebSocket use a short-lived JWT issued by the gateway, or API Key authentication.
+Private REST endpoints accept a JWT or an API key. [API Authentication](/api-reference/integration/onboarding-auth) has the full steps, a test signature and a script.
 
 ### JWT Authentication
 
-1. Request a token via `POST /api/v1/authorize`
-
-{/*  by signing the message:
-
-  ```text
-  AUTHORIZE|{timestamp_ms}|{nonce}
-  ```
-
-  with Ed25519. Body: \ */}
+1. Sign `EKIDEN-CANTON-AUTHORIZE|{party_id}|{timestamp_ms}|{nonce}` with the Ed25519 key that controls your Canton party.
+2. Send the signature to `POST /api/v1/authorize`, within 60 seconds of `timestamp_ms`:
 
 ```json
 {
-  "public_key": "<Canton Party ID>",
-  "signature": "",
+  "party_id": "<hint>::<fingerprint>",
+  "public_key": "<Ed25519 public key, hex or base64>",
+  "signature": "<Ed25519 signature, hex or base64>",
   "timestamp_ms": 1731541800000,
   "nonce": "random-unique-string"
 }
@@ -211,7 +215,7 @@ Response:
 { "token": "<jwt>", "user_id": "<user_id>" }
 ```
 
-2. Use the token with Bearer auth for private endpoints:
+3. Use the token with Bearer auth for private endpoints. It is valid for 7 days.
 
 ```http
 Authorization: Bearer <jwt>
@@ -219,12 +223,14 @@ Authorization: Bearer <jwt>
 
 ### API Key Authentication
 
-Gateway supports API-key auth via headers:
+Create a key with `POST /api/v1/user/api-keys` or on the app's [API Keys](https://app.ekiden.fi/api-keys) page. Then send these headers:
 
-- `X-API-KEY`: Your API public key
-- `X-SIGNATURE`: Ed25519 signature over `EKIDEN_API|{method}|{uri}|{timestamp_ms}|{nonce}`
-- `X-TIMESTAMP-MS`: Current Unix timestamp in milliseconds
-- `X-NONCE`: Random unique string
+- `X-API-KEY`: Your API public key, exactly as registered
+- `X-SIGNATURE`: Ed25519 signature, in hex, over `EKIDEN_API|{method}|{path_and_query}|{timestamp_ms}|{nonce}`
+- `X-TIMESTAMP-MS`: Current Unix timestamp in milliseconds, within 30 seconds of server time
+- `X-NONCE`: Random string, used once per key
+
+Sign the path **without** `/api/v1`, and with the query string. For `POST /api/v1/order/place`, `{path_and_query}` is `/order/place`.
 
 ---
 
@@ -254,6 +260,8 @@ Common timestamp fields include:
 
 All of the above represent Unix timestamps in milliseconds.
 
+Exception: `created_at` and `expires_at` of API keys (`/api/v1/user/api-keys`) are in **seconds**.
+
 Some endpoints also accept Unix timestamps in milliseconds as query parameters (for example, `start_time` and `end_time`). Refer to the endpoint documentation for the supported parameters.
 
 ---
@@ -281,13 +289,13 @@ Some endpoints also accept Unix timestamps in milliseconds as query parameters (
 | `SERVICE_UNAVAILABLE` | Backend service down or lagging |
 | `INTERNAL` | Unexpected server error |
 
-> HTTP status codes (`400`, `401`, `403`, `404`, `429`, `500`, `503`) are used appropriately.
+> Errors in this format use HTTP `400`, `401`, `403`, `404`, `429`, `500` or `503`. See [API Error Codes](/api-reference/errors) for every code.
 
 ---
 
 ## 9. Rate Limits
 
-REST API requests are subject to rate limits.
+REST API requests are subject to rate limits. See [Rate Limits](/api-reference/rate-limits) for the numbers.
 
 When a rate limit is exceeded, the server returns HTTP `429 Too Many Requests`.
 
@@ -296,7 +304,7 @@ Example:
 ```json
 {
   "code": "RateLimitExceeded",
-  "message": "Rate limit exceeded"
+  "message": "RateLimitExceeded"
 }
 ```
 
@@ -304,7 +312,7 @@ Example:
 
 ## 10. Pagination
 
-Cursor-based pagination is used for endpoints that return lists of resources.
+Endpoints that return long lists use cursor-based pagination.
 
 Common query parameters:
 
@@ -314,7 +322,7 @@ Common query parameters:
 Example:
 
 ```http
-GET /api/v1/trade/executions?symbol=BTC-USDCx&limit=20
+GET /api/v1/execution/list?sub_account_address=<SUB_ACCOUNT_ADDRESS>&symbol=BTC-USDCx&limit=20
 ```
 
 Example response:
@@ -322,11 +330,23 @@ Example response:
 ```json
 {
   "list": [...],
-   "next_page_cursor": ""
+  "next_page_cursor": "<cursor>"
 }
 ```
 
-To retrieve the next page, pass the returned `next_page_cursor` value as the `cursor` parameter in the next request.
+To get the next page, pass `next_page_cursor` as `cursor`, unchanged. On the last page it is empty (`""` or `null`).
+
+### Page size
+
+| Endpoint | Default `limit` | Maximum | Above the maximum |
+| --- | --- | --- | --- |
+| `/order/realtime`, `/order/history`, `/execution/list`, `/position/closed-pnl` | 200 | 1000 | `400` `BAD_REQUEST` |
+| `/market/kline`, `/market/mark-price-kline`, `/market/index-price-kline` | 200 | 1000 | `400` `InvalidLimit` |
+| `/market/open-interest` | 50 | 200 | `400` `BAD_REQUEST` |
+| `/market/recent-trade` | 100 | 1000 | `400` `InvalidLimit` |
+| `/market/funding/history`, `/market/insurance-pool/history`, `/market/adl-alert/history`, `/account/statistics` | 100 | 1000 | Returns 1000 items |
+
+Rows that answer `400` also refuse `limit=0`. The endpoints in the first row and `/market/open-interest` have a cursor; the others do not. For those, use `start_time` and `end_time` where the endpoint supports them.
 
 ## 11. Field Naming
 
@@ -363,11 +383,9 @@ All timestamps are Unix milliseconds.
 
 ### WebSocket-level ping/pong (keepalive)
 
-The server periodically sends WebSocket-level ping frames and expects pong responses.
+The server sends a WebSocket-level ping frame every 10 seconds. It closes the connection if it gets no pong frame for 30 seconds.
 
-If a pong is not received within the configured timeout, the server may close the connection.
-
-Clients should automatically respond to WebSocket-level ping frames and may also send application-level `ping` messages if desired.
+Most WebSocket libraries answer ping frames for you. An application-level `ping` message measures latency, but it does not replace the pong frame.
 
 ---
 

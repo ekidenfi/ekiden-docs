@@ -1,47 +1,71 @@
 ---
 title: "Rate Limits"
+description: "Request limits per endpoint group, WebSocket limits, and what to do on HTTP 429."
 ---
 
-Ekiden enforces uniform rate limits across all API endpoints to ensure fair usage and system stability. Rate limiting prevents any single client from overloading the platform, so all users experience a consistent, high-performance trading API.
+Limits are counted per **group of endpoints**, not across the whole API. Reading market data does not use up your order limit.
 
-> **Note:** All rate limits are subject to change as we balance demand and reliability. Ekiden may adjust these limits over time to maintain optimal performance.
+> **Note:** Ekiden can change these limits. The `x-ekiden-limit` response header shows the limit that applied to your request.
 
-## Rate Limit Policy
+## REST limits
 
-Ekiden’s REST API rate limits apply **globally** – there is a single limit on requests across all endpoints.
+| Group | Endpoints | Per user | Per IP address |
+| --- | --- | --- | --- |
+| Place orders | `/order/place`, `/order/place-batch` | 10 per second | 100 per second |
+| Change orders and positions | `/order/amend`, `/order/amend-batch`, `/order/cancel`, `/order/cancel-batch`, `/order/cancel-all`, `/position/set-leverage`, `/position/trading-stop`, and on V2 `/account/fee-asset`, `/account/fee-priority` | 10 per second | 100 per second |
+| Private reads | `/order/realtime`, `/order/history`, `/execution/list`, `/position/list`, `/position/closed-pnl`, `/account/balance`, `/account/statistics`, `/user/sub-accounts`, listing API keys | 30 per second | 300 per second |
+| API key changes | Creating and revoking keys under `/user/api-keys` | 30 per minute | 300 per minute |
+| Login | `/authorize` | 10 per minute per `public_key` | 60 per minute |
+| Public market data | Each `/market/*` endpoint, counted separately | — | 60 per minute |
 
-- **Global request limit:** **100 requests per 10 seconds** (aggregate across all REST endpoints). Brief bursts above this are tolerated, but sustained requests beyond this threshold will be rejected.
-- **Enforcement scope:**
-  - **Public (unauthenticated) endpoints:** Tracked per **IP address**.
-  - **Private (authenticated) endpoints:** Tracked per **API key** _and_ per **IP address**.
-- **Behavior on exceedance:**
-  - Response: **HTTP 429 – Too Many Requests**
-  - Error code: `2003`
-  - Message: `"Rate limit exceeded"`
-- **Rate limit headers:**
-  - `Retry-After`- number of seconds to wait before retrying (typically **60 seconds**).\
-    Clients **must** pause requests until the indicated time has passed.
+- **All API keys of one user share the per-user limit**, unless a key has its own limit.
+- **The per-user and per-IP limits both apply.** The request is refused if either one is used up. If a key has its own limit for a group, that limit replaces both.
+- **A batch costs one unit per order.** On the default limit, keep batches to 10 orders or fewer: a batch that costs more than your whole limit is refused.
+- **The allowance refills evenly.** You can usually use it all at once. After that, a limit of 10 per second gives you one request back every 100 ms, and 60 per minute gives you one every second.
 
-## Best Practices
+Public market data allows about one request per second per endpoint. For live prices and order books, use the [WebSocket](/topics).
 
-- **Throttle requests:** Ensure you do not exceed 100 requests in any rolling 10-second window.
-- **Use WebSockets for real-time data:** Ideal for high-frequency updates instead of frequent REST polling.
-- **Handle 429 responses gracefully:**
-  - Respect the `Retry-After` header.
-  - Wait the specified time before retrying.
-- **`Check for error code 2003:`** Helps your application identify rate limit issues.
-- **Need higher limits?**\
-  Contact the Ekiden team (e.g., via Discord) for options like colocated infrastructure and custom limits.
+**Need higher limits?** Contact the Ekiden team, for example on [Discord](https://discord.gg/37682NeRb3). Higher limits are set on an API key.
 
-## Example: 429 Rate Limit Exceeded
+## When you exceed a limit
 
 ```http
 HTTP/1.1 429 Too Many Requests
 Content-Type: application/json
-Retry-After: 60
+Retry-After: 1
+x-ekiden-limit: 10
+x-ekiden-limit-remaining: 0
+x-ekiden-limit-reset-ms: 960
 
 {
-  "error_code": 2003,
-  "error_message": "Rate limit exceeded"
+  "code": "RateLimitExceeded",
+  "message": "RateLimitExceeded"
 }
 ```
+
+| Header | Meaning |
+| --- | --- |
+| `Retry-After` | Seconds to wait, at least 1. By then your allowance is about full again. |
+| `x-ekiden-limit` | The limit that applied. If there were two, the one closer to used up. |
+| `x-ekiden-limit-remaining` | What is left of it. |
+| `x-ekiden-limit-reset-ms` | Milliseconds until it is full again. |
+
+Successful responses from the endpoints above carry the three `x-ekiden-*` headers too, so you can slow down before you reach the limit. Some `429` responses to short bursts have only `Retry-After`.
+
+A second `429` code, `TRADING_BACKPRESSURE`, means that the exchange is slowing down orders for your sub-account. It is separate from the limits above. Wait for `Retry-After` and try again.
+
+## WebSocket limits
+
+These limits apply to each connection on Mainnet, `api.ekiden.fi`. Other environments can have different limits; the error message shows the limit in force.
+
+| Limit | Value | Error when exceeded |
+| --- | --- | --- |
+| `subscribe` messages | 10 per 60 seconds | `RATE_LIMIT_EXCEEDED` |
+| Topics in one `subscribe` message | 10 | `TOO_MANY_TOPICS_IN_REQUEST` |
+| Topics on one connection | 30 | `TOO_MANY_SUBSCRIPTIONS` |
+
+- Put several topics in one `subscribe` message. Thirty topics need three messages.
+- `unsubscribe` messages do not count.
+- The connection stays open after such an error.
+- To follow more topics than one connection allows, open another one.
+- The server sends a ping frame every 10 seconds and closes the connection if it gets no pong frame for 30 seconds. See [heartbeats](/api-reference/conventions#12-websocket-heartbeats).
